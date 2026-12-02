@@ -29,6 +29,7 @@ import {
   Tablet,
   GraduationCap,
 } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import type { Role } from '@/lib/roles';
 
 /**
@@ -123,6 +124,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
 export const COMMON_NAV: NavItem[] = [
   { href: '/dashboard/profile', label: 'Profile', icon: User },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+  { href: '/privacy', label: 'Privacy & data', icon: ShieldCheck },
 ];
 
 /** Mobile bottom bar (learners and guardians; staff menus are too long). */

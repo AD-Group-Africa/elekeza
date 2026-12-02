@@ -55,7 +55,9 @@ class AccountErasureService(
         val alreadyErased: Boolean,
         val linksRevoked: Int,
         val consentsWithdrawn: Int,
-        val tokensDeleted: Int
+        /** Refresh tokens deleted. Erasure also deactivates the account, so an
+         *  unexpired access cookie stops authenticating on its next request. */
+        val refreshTokensDeleted: Int
     )
 
     @Transactional
@@ -117,7 +119,7 @@ class AccountErasureService(
             category = "PRIVACY",
             userId = actorId,
             detail = "targetUserId=${target.id} linksRevoked=$linksRevoked consentsWithdrawn=$consentsWithdrawn " +
-                "sessionsRevoked=$tokensBefore"
+                "refreshTokensRevoked=$tokensBefore"
         )
 
         return ErasureResult(
@@ -125,7 +127,7 @@ class AccountErasureService(
             alreadyErased = false,
             linksRevoked = linksRevoked,
             consentsWithdrawn = consentsWithdrawn,
-            tokensDeleted = tokensBefore.toInt()
+            refreshTokensDeleted = tokensBefore.toInt()
         )
     }
 

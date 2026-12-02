@@ -1,3 +1,10 @@
 build
 .gradle
+.gradle-home
+.gradle-user
+.gradle-user-home
 *.log
+.idea
+.git
+.env
+.env.*

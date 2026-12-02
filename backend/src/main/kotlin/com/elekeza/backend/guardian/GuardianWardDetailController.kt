@@ -2,7 +2,6 @@ package com.elekeza.backend.guardian
 
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
-import com.elekeza.backend.institution.GuardianLinkRepository
 import com.elekeza.backend.learner.LearnerProfileRepository
 import com.elekeza.backend.learner.LessonProgressRepository
 import org.springframework.http.ResponseEntity
@@ -13,17 +12,19 @@ import org.springframework.web.bind.annotation.*
 @RestController
 @RequestMapping("/api/guardian")
 class GuardianWardDetailController(
-    private val guardianLinkRepo: GuardianLinkRepository,
     private val userRepo: UserRepository,
     private val lessonProgressRepo: LessonProgressRepository,
     private val learnerProfileRepo: LearnerProfileRepository,
+    private val guardianAccess: GuardianAccessService,
 ) {
 
     @GetMapping("/wards/{id}")
     @PreAuthorize("hasAnyRole('GUARDIAN', 'ADMIN')")
     fun getWardDetail(@AuthenticationPrincipal guardian: User, @PathVariable id: Long): ResponseEntity<Map<String, Any>> {
-        // A guardian may only view their own linked ward.
-        val link = guardianLinkRepo.findAll().firstOrNull { it.guardianId == guardian.id && it.learnerId == id }
+        // R-01: a guardian may only view a ward they are linked to *now*. The
+        // authorization decision comes from persisted lifecycle state, never from
+        // the (guardianId, learnerId) pair alone and never from the JWT.
+        val link = guardianAccess.activeLink(guardian, id)
             ?: return ResponseEntity.status(403).body(mapOf("error" to "Not authorized"))
         val learner = userRepo.findById(id).orElse(null)
             ?: return ResponseEntity.status(404).body(mapOf("error" to "Ward not found"))

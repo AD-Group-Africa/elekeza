@@ -11,6 +11,7 @@ import com.elekeza.backend.quiz.QuizAnswerRepository
 import com.elekeza.backend.quiz.QuizAttemptRepository
 import com.elekeza.backend.quiz.QuizQuestionRepository
 import com.elekeza.backend.quiz.QuizRepository
+import com.elekeza.backend.guardian.GuardianAccessService
 import com.elekeza.backend.institution.GuardianLinkRepository
 import com.elekeza.backend.institution.InstitutionRepository
 import org.springframework.http.ResponseEntity
@@ -31,7 +32,8 @@ class AnalyticsController(
     private val quizRepo: QuizRepository,
     private val learnerProfileRepo: LearnerProfileRepository,
     private val institutionRepo: InstitutionRepository,
-    private val guardianLinkRepo: GuardianLinkRepository
+    private val guardianLinkRepo: GuardianLinkRepository,
+    private val guardianAccess: GuardianAccessService
 ) {
     @GetMapping("/teacher")
     @PreAuthorize("hasAnyRole('TEACHER','ADMIN','SCHOOL_ADMIN')")
@@ -188,9 +190,10 @@ class AnalyticsController(
     @GetMapping("/guardian")
     @PreAuthorize("hasRole('GUARDIAN')")
     fun guardianAnalytics(@AuthenticationPrincipal guardian: User): ResponseEntity<Map<String, Any>> {
-        // A guardian may only ever see their explicitly linked wards — never
-        // the platform's full student population.
-        val linkedLearnerIds = guardianLinkRepo.findByGuardianId(guardian.id).map { it.learnerId }.toSet()
+        // A guardian may only ever see their currently-linked wards — never the
+        // platform's full student population, and never a revoked relationship
+        // (R-01: same centralized lifecycle predicate as /api/guardian/**).
+        val linkedLearnerIds = guardianAccess.activeWardIds(guardian)
         val wardData = linkedLearnerIds.mapNotNull { childId ->
             val child = userRepo.findById(childId).orElse(null) ?: return@mapNotNull null
             val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(child.id)

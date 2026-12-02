@@ -152,6 +152,30 @@ class PrivacyConsentErasureRetentionTest : ApiTestSupport() {
     }
 
     @Test
+    @Order(13)
+    fun `a guardian learner consent must name the learner`() {
+        val session = login(guardianEmail, "pass123")
+        // No subjectUserId: the guardian-link gate would never run, so the record
+        // would claim consent to process an unnamed child's data.
+        val res = postJson("/api/privacy/consent", """{"type":"LEARNER_DATA_PROCESSING"}""", session)
+        assertEquals(400, res.status, res.bodyText)
+        assertTrue(
+            consentRepo.findByUserIdOrderByGrantedAtDesc(userRepo.findByEmail(guardianEmail)!!.id)
+                .none { it.consentType == ConsentType.LEARNER_DATA_PROCESSING && it.subjectUserId == null },
+            "an unnamed learner consent must not be stored"
+        )
+    }
+
+    @Test
+    @Order(14)
+    fun `a learner can still consent about their own data`() {
+        val session = login("privacy-learner@test.local", "pass123")
+        val res = postJson("/api/privacy/consent", """{"type":"LEARNER_DATA_PROCESSING"}""", session)
+        assertEquals(201, res.status, res.bodyText)
+        assertTrue(res.body!!["subjectUserId"].isNull, "a learner consents for themselves, not for a named subject")
+    }
+
+    @Test
     @Order(7)
     fun `another guardian cannot withdraw someone else's consent`() {
         val session = login(otherGuardianEmail, "pass123")
@@ -194,6 +218,10 @@ class PrivacyConsentErasureRetentionTest : ApiTestSupport() {
         assertEquals(200, res.status, res.bodyText)
         assertEquals(erasedUser.id, res.body!!["userId"].asLong())
         assertEquals(false, res.body!!["alreadyErased"].asBoolean())
+        // The count is deleted refresh tokens; erasure also deactivates the
+        // account, so the response must not present it as a session count.
+        assertTrue(res.body!!["refreshTokensRevoked"].isInt)
+        assertFalse(res.body!!.has("sessionsRevoked"))
 
         val reloaded = userRepo.findById(erasedUser.id).get()
         assertTrue(reloaded.email.startsWith(AccountErasureService.ERASED_EMAIL_PREFIX))

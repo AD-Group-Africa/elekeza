@@ -1,10 +1,15 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Alert, Button, Field, TextInput } from '@/components/ui';
 import { CONNECTION_ERROR_MESSAGE, getErrorMessage, getErrorStatus, isConnectionFailure } from '@/lib/api';
+import {
+  ERASURE_FALLBACK_NOTE,
+  clearErasureNote,
+  peekErasureNote,
+} from '@/features/privacy/erasureHandoff';
 import { useAuth } from '../AuthProvider';
 import { AuthCard } from '../components/AuthCard';
 import { PasswordInput } from '../components/PasswordInput';
@@ -19,11 +24,28 @@ function loginErrorMessage(err: unknown): string {
 function LoginForm() {
   const params = useSearchParams();
   const welcome = params.get('welcome') === '1';
+  const erased = params.get('erased') === '1';
   const [email, setEmail] = useState(params.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { login } = useAuth();
+
+  // Erasure holds the server's note for exactly this one page load; read it in
+  // an effect (not during render) so server rendering and hydration agree, then
+  // consume it so a reload or back navigation falls back instead of replaying.
+  const [erasedNote, setErasedNote] = useState<string | null>(null);
+  const [noteReady, setNoteReady] = useState(false);
+  const readNote = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!erased) return;
+    if (readNote.current === undefined) {
+      readNote.current = peekErasureNote();
+      clearErasureNote();
+    }
+    setErasedNote(readNote.current);
+    setNoteReady(true);
+  }, [erased]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +61,11 @@ function LoginForm() {
 
   return (
     <AuthCard title="Welcome Back" withLogo>
+      {erased && noteReady && (
+        <Alert tone="success" className="mb-4">
+          {erasedNote ?? ERASURE_FALLBACK_NOTE}
+        </Alert>
+      )}
       {welcome && (
         <Alert tone="success" className="mb-4">
           Your school is registered. Sign in with the admin account you just created.

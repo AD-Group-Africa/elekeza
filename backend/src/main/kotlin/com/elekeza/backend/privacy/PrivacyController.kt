@@ -130,7 +130,7 @@ class PrivacyController(
                 "alreadyErased" to result.alreadyErased,
                 "linksRevoked" to result.linksRevoked,
                 "consentsWithdrawn" to result.consentsWithdrawn,
-                "sessionsRevoked" to result.tokensDeleted,
+                "refreshTokensRevoked" to result.refreshTokensDeleted,
                 "note" to "Identifying data removed and the account deactivated. School academic records are retained without identifying details."
             )
         )

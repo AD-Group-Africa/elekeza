@@ -2,7 +2,6 @@ package com.elekeza.backend.guardian
 
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
-import com.elekeza.backend.institution.GuardianLinkRepository
 import com.elekeza.backend.learner.LessonProgressRepository
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
@@ -13,9 +12,9 @@ import java.time.LocalDate
 @RestController
 @RequestMapping("/api/guardian")
 class GuardianReportsController(
-    private val guardianLinkRepo: GuardianLinkRepository,
     private val userRepo: UserRepository,
     private val lessonProgressRepo: LessonProgressRepository,
+    private val guardianAccess: GuardianAccessService,
 ) {
 
     /**
@@ -25,7 +24,9 @@ class GuardianReportsController(
     @GetMapping("/reports")
     @PreAuthorize("hasAnyRole('GUARDIAN', 'ADMIN')")
     fun getReports(@AuthenticationPrincipal guardian: User): ResponseEntity<List<Map<String, Any>>> {
-        val links = guardianLinkRepo.findAll().filter { it.guardianId == guardian.id }
+        // R-01: only currently-active links produce reports, so a revoked or
+        // expired relationship disappears from this feed immediately.
+        val links = guardianAccess.activeLinks(guardian)
         val reports = links.mapNotNull { link ->
             val learner = userRepo.findById(link.learnerId).orElse(null) ?: return@mapNotNull null
             val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(learner.id)

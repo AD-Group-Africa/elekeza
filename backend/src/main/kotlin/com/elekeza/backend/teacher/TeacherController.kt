@@ -6,6 +6,7 @@ import com.elekeza.backend.auth.UserRole
 import com.elekeza.backend.learner.LearnerProfileRepository
 import com.elekeza.backend.learner.LessonProgressRepository
 import com.elekeza.backend.content.ContentRepository
+import com.elekeza.backend.guardian.GuardianAccessService
 import com.elekeza.backend.institution.GuardianLink
 import com.elekeza.backend.institution.GuardianLinkRepository
 import com.elekeza.backend.learner.LessonProgress
@@ -26,6 +27,7 @@ class TeacherController(
     private val lessonProgressRepo: LessonProgressRepository,
     private val contentRepo: ContentRepository,
     private val guardianLinkRepo: GuardianLinkRepository,
+    private val guardianAccess: GuardianAccessService,
     private val passwordEncoder: PasswordEncoder,
     private val notificationService: NotificationService,
 ) {
@@ -97,7 +99,10 @@ class TeacherController(
             ?: throw IllegalArgumentException("Guardian account not found")
         if (guardian.role != UserRole.GUARDIAN) throw IllegalArgumentException("Account is not a guardian")
 
-        val exists = guardianLinkRepo.findAll().any { it.guardianId == guardian.id && it.learnerId == student.id }
+        // Only a currently-active link suppresses the grant: a revoked or expired
+        // relationship must be re-establishable by the school (and until then it
+        // authorizes nothing, because GuardianAccessService ignores it).
+        val exists = guardianAccess.isActiveGuardianOf(guardian, student.id)
         if (!exists) guardianLinkRepo.save(GuardianLink(guardianId = guardian.id, learnerId = student.id, relationship = req.relationship))
         return ResponseEntity.ok(mapOf("linked" to true, "guardianId" to guardian.id, "studentId" to student.id))
     }

@@ -3,7 +3,7 @@ package com.elekeza.backend.personalization
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
-import com.elekeza.backend.institution.GuardianLinkRepository
+import com.elekeza.backend.guardian.GuardianAccessService
 import com.elekeza.backend.learner.LearnerProfile
 import com.elekeza.backend.learner.LearnerProfileRepository
 import com.elekeza.backend.learner.LessonProgressRepository
@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException
 class PersonalizationService(
     private val learnerProfileRepo: LearnerProfileRepository,
     private val userRepo: UserRepository,
-    private val guardianLinkRepo: GuardianLinkRepository,
+    private val guardianAccess: GuardianAccessService,
     private val lessonProgressRepo: LessonProgressRepository
 ) {
 
@@ -232,8 +232,9 @@ class PersonalizationService(
     /** Guardian-facing summary in plain, non-stigmatising language. */
     @Transactional
     fun guardianSupportSummary(guardian: User, wardId: Long): Map<String, Any> {
-        val link = guardianLinkRepo.findAll().firstOrNull { it.guardianId == guardian.id && it.learnerId == wardId }
-            ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized")
+        // R-01: fail closed on persisted relationship state (403 when the link is
+        // revoked, deactivated or expired) before any ward data is read.
+        guardianAccess.requireActiveLink(guardian, wardId)
         val student = userRepo.findById(wardId).orElse(null) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Ward not found")
         val profile = learnerProfileRepo.findByUserId(wardId)
         val effective = readEffective(student)

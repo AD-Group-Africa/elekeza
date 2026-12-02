@@ -1,12 +1,18 @@
 # backend/Dockerfile
 # IMPORTANT: build.gradle.kts targets JVM 17, not 21
 # Using JDK 17 consistently prevents subtle runtime mismatches
+#
+# Build with the repository's pinned wrapper (gradle/wrapper/gradle-wrapper.properties,
+# currently 8.14.4) rather than the Gradle bundled in a base image, so local and
+# container builds compile with the same version.
 
-FROM gradle:8.5-jdk17 AS build
-COPY --chown=gradle:gradle . /home/gradle/src
+FROM eclipse-temurin:17-jdk-jammy AS build
 WORKDIR /home/gradle/src
+COPY . /home/gradle/src
+# The wrapper script loses its executable bit when the repo is checked out on Windows.
+RUN chmod +x gradlew
 # -x test skips tests in CI — run them separately in your pipeline
-RUN gradle build --no-daemon -x test
+RUN ./gradlew build --no-daemon -x test
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app

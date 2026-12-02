@@ -1,6 +1,7 @@
 package com.elekeza.backend.privacy
 
 import com.elekeza.backend.auth.User
+import com.elekeza.backend.auth.UserRole
 import com.elekeza.backend.common.AuditLogService
 import com.elekeza.backend.institution.GuardianLinkRepository
 import org.springframework.http.HttpStatus
@@ -16,6 +17,10 @@ import java.time.Instant
  *  * A consent for a learner requires a **currently active** guardian link to
  *    that learner — `currentlyActive()` (not the bare `isActive` flag), so
  *    revoked and expired links cannot be used to consent on a child's behalf.
+ *  * That gate only runs when `subjectUserId` names the learner, so a learner
+ *    consent without one is refused for every role except a learner consenting
+ *    about their own data. An unnamed learner consent would otherwise record a
+ *    guardian's agreement to nothing.
  *  * Granting the same consent twice is idempotent and returns the existing
  *    record instead of creating a duplicate history row.
  *  * Withdrawal never deletes history; it stamps `withdrawn_at`.
@@ -53,6 +58,13 @@ class ConsentService(
         note: String? = null,
         source: String = "API"
     ): ConsentRecord {
+        if (type == ConsentType.LEARNER_DATA_PROCESSING && subjectUserId == null && actor.role != UserRole.STUDENT) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "A learner consent must name the learner (subjectUserId)"
+            )
+        }
+
         if (subjectUserId != null) {
             val link = guardianLinkRepository
                 .findByGuardianIdAndLearnerIdAndIsActiveTrue(actor.id, subjectUserId)

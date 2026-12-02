@@ -49,6 +49,8 @@ export const ROUTE_ACCESS: ReadonlyArray<readonly [path: string, roles: readonly
   ['/dashboard', EVERYONE],
   ['/notifications', EVERYONE],
   ['/marketplace', EVERYONE],
+  // privacy & data: every signed-in account can see its own consents
+  ['/privacy', EVERYONE],
   ['/government', EVERYONE],
   ['/therapist', EVERYONE],
 
