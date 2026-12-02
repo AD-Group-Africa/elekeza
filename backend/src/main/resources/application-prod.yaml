@@ -58,3 +58,19 @@ mpesa:
   shortcode: ${MPESA_SHORTCODE:}
   callback-url: ${MPESA_CALLBACK_URL:}
   environment: ${MPESA_ENVIRONMENT:}
+
+# === Launch hardening (2026-12-02) ===
+# Mocks are NOT permitted on the launch host.
+sms:
+  provider: ${SMS_PROVIDER:africa_talking}
+email:
+  provider: ${EMAIL_PROVIDER:javamail}
+storage:
+  provider: ${STORAGE_PROVIDER:cloudflare_r2}
+
+fees:
+  mpesa-mode: ${MPESA_MODE:live}
+
+app:
+  security:
+    hsts-enabled: ${HSTS_ENABLED:true}

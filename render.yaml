@@ -1,6 +1,6 @@
-# render.yaml — Elekeza backend + AI service (Render Blueprint)
+﻿# render.yaml â€” Elekeza backend + AI service (Render Blueprint)
 #
-# Deploy: Render Dashboard → New → Blueprint → select this repository.
+# Deploy: Render Dashboard â†’ New â†’ Blueprint â†’ select this repository.
 # Secrets are declared with `sync: false`, which means Render prompts for them
 # and stores them encrypted. NO secret values belong in this file.
 #
@@ -9,13 +9,13 @@
 # check and rolling deploy.
 
 services:
-  # ─────────────────────────────────────────────────────────────
-  # Backend — Kotlin / Spring Boot
-  # ─────────────────────────────────────────────────────────────
+  # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # Backend â€” Kotlin / Spring Boot
+  # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   - type: web
     name: elekeza-backend
     runtime: docker
-    # `standard` (1 CPU / 2 GB, $25/mo list price checked Nov 2026) — NOT
+    # `standard` (1 CPU / 2 GB, $25/mo list price checked Nov 2026) â€” NOT
     # `starter`: Starter is 0.5 CPU / 512 MB, which cannot hold a Spring Boot
     # heap plus Hibernate. JAVA_OPTS below sizes the heap for 2 GB; running it
     # on Starter would OOM-loop. Cost must be approved before provisioning.
@@ -34,7 +34,7 @@ services:
       # (2 GB) give the heap room instead of paying for unused memory.
       - key: JAVA_OPTS
         value: -Xms256m -Xmx1200m -XX:+UseContainerSupport -XX:MaxRAMPercentage=70
-      # Database — point at the production PostgreSQL instance
+      # Database â€” point at the production PostgreSQL instance
       - key: DB_URL
         sync: false
       - key: DB_USER
@@ -67,21 +67,23 @@ services:
         value: real
       - key: AI_TIMEOUT_SECONDS
         value: "120"
-      # URLs / CORS — must be the exact Netlify origin, no trailing slash
+      # URLs / CORS â€” must be the exact Netlify origin, no trailing slash
       - key: FRONTEND_URL
         sync: false
       - key: CORS_ALLOWED_ORIGINS
         sync: false
-      # Providers — default to mock until real credentials are supplied
+      # Providers â€” default to mock until real credentials are supplied
       - key: SMS_PROVIDER
-        value: mock
+        value: africa_talking
       - key: EMAIL_PROVIDER
-        value: mock
+        value: javamail
       - key: STORAGE_PROVIDER
-        value: mock
+        value: cloudflare_r2
       - key: MPESA_ENVIRONMENT
         value: sandbox
-      # Optional providers — supply only when the integration is being activated
+      - key: MPESA_MODE
+        value: live
+      # Optional providers â€” supply only when the integration is being activated
       - key: AFRICA_TALKING_API_KEY
         sync: false
       - key: AFRICA_TALKING_SENDER_ID
@@ -113,9 +115,9 @@ services:
       - key: R2_ENDPOINT
         sync: false
 
-  # ─────────────────────────────────────────────────────────────
-  # AI service — Python / FastAPI
-  # ─────────────────────────────────────────────────────────────
+  # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # AI service â€” Python / FastAPI
+  # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   - type: web
     name: elekeza-ai
     runtime: docker
@@ -145,3 +147,4 @@ services:
         sync: false
       - key: TESSERACT_CMD
         value: /usr/bin/tesseract
+
