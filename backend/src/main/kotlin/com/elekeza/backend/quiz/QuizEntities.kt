@@ -87,6 +87,8 @@ interface QuizQuestionRepository : JpaRepository<QuizQuestion, Long> {
 interface QuizAttemptRepository : JpaRepository<QuizAttempt, Long> {
     fun findByQuizIdAndUserId(quizId: Long, userId: Long): List<QuizAttempt>
 
+    fun findByUserIdOrderByCreatedAtDesc(userId: Long): List<QuizAttempt>
+
     @Query("SELECT COUNT(a) FROM QuizAttempt a WHERE a.userId = :userId AND a.completed = :completed")
     fun countByUserIdAndCompleted(@Param("userId") userId: Long, @Param("completed") completed: Boolean): Long
 

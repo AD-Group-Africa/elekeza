@@ -1,8 +1,8 @@
 """Generate the Elekeza 2027 revenue charts as a standalone SVG.
 
-Numbers come from docs/commercial/financial-model.html (preset scenarios).
+Numbers come from docs/archive/previous-sets/commercial/financial-model.html (preset scenarios).
 Run: python scripts/generate_revenue_charts.py
-Output: docs/commercial/revenue-charts.svg
+Output: docs/archive/previous-sets/commercial/revenue-charts.svg
 """
 from pathlib import Path
 

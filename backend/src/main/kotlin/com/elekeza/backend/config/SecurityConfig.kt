@@ -93,7 +93,10 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                         // already permitAll here, and the handler validates the
                         // payload itself (state machine, amount binding, known ids).
                         "/api/payments/callback",
-                        "/api/sms/delivery-report"
+                        "/api/sms/delivery-report",
+                        // USSD gateway callback: server-to-server, authenticated by
+                        // X-Ussd-Secret inside the controller (fail-closed), not by a CSRF cookie.
+                        "/api/ussd/callback"
                     )
             }
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter::class.java)
@@ -105,7 +108,8 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                     "/api/sms/delivery-report",
                     "/api/waitlist/**",
                     "/actuator/health",
-                    "/api/auth/csrf"
+                    "/api/auth/csrf",
+                    "/api/ussd/callback"
                 ).permitAll()
                 auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 

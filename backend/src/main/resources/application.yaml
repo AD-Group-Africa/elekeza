@@ -133,6 +133,11 @@ app:
   login-rate-limit:
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
     window-seconds: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:60}
+  ussd:
+    # Internal USSD callback. Disabled and fail-closed until a telecom aggregator
+    # is contracted and USSD_SHARED_SECRET is set on the host.
+    enabled: ${USSD_ENABLED:false}
+    shared-secret: ${USSD_SHARED_SECRET:}
 
 
 management:

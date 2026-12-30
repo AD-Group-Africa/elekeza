@@ -12,6 +12,9 @@ interface UserRepository : JpaRepository<User, Long>, org.springframework.data.j
     fun findByInstitutionIdAndRole(institutionId: Long, role: UserRole): List<User>
     fun findByRole(role: UserRole): List<User>
 
+    /** USSD lookup: the caller normalises the MSISDN to its last 9 digits first. */
+    fun findByPhoneEndingWith(suffix: String): List<User>
+
     /**
      * Account erasure (V21, AccountErasureService). Destroys identifying fields
      * in one statement — email, name, phone, gender and password — and

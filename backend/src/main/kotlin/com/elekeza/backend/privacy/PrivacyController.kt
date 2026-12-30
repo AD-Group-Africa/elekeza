@@ -20,7 +20,8 @@ import java.time.Instant
 @RequestMapping("/api/privacy")
 class PrivacyController(
     private val consentService: ConsentService,
-    private val erasureService: AccountErasureService
+    private val erasureService: AccountErasureService,
+    private val exportService: DataExportService
 ) {
     data class ConsentRequest(
         val type: String,
@@ -100,10 +101,27 @@ class PrivacyController(
     ): ResponseEntity<Any> = ResponseEntity.ok(consentService.withdraw(user, id).view())
 
     /**
+     * Export personal data as JSON.
+     *
+     *  * No `userId`, or your own id → self-service export.
+     *  * Another user's id → platform ADMIN, or SCHOOL_ADMIN for a learner, teacher
+     *    or guardian in the same school.
+     */
+    @GetMapping("/export")
+    fun export(
+        @AuthenticationPrincipal user: User,
+        @RequestParam(required = false) userId: Long?
+    ): ResponseEntity<Any> = ResponseEntity.ok()
+        .header("Content-Disposition", "attachment; filename=\"elekeza-data-export.json\"")
+        .header("Cache-Control", "no-store")
+        .body(exportService.exportFor(user, userId))
+
+    /**
      * Erase an account.
      *
      *  * No `userId`, or your own id → self-service erasure, immediately.
-     *  * Another user's id → ADMIN only.
+     *  * Another user's id → platform ADMIN (any account), or SCHOOL_ADMIN for a
+     *    learner, teacher or guardian in its own school.
      *
      * The response reports what was destroyed, never what was kept.
      */
@@ -117,7 +135,8 @@ class PrivacyController(
 
         val result = when {
             targetId == null || targetId == user.id -> erasureService.eraseSelf(user, body.reason)
-            user.role == UserRole.ADMIN -> erasureService.eraseByAdmin(user, targetId, body.reason)
+            user.role == UserRole.ADMIN || user.role == UserRole.SCHOOL_ADMIN ->
+                erasureService.eraseByAdmin(user, targetId, body.reason)
             else -> throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "Only an administrator can erase another account"

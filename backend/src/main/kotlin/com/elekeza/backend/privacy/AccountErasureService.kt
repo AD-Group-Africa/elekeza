@@ -4,6 +4,7 @@ import com.elekeza.backend.auth.PasswordResetTokenRepository
 import com.elekeza.backend.auth.RefreshTokenRepository
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
+import com.elekeza.backend.auth.UserRole
 import com.elekeza.backend.common.AuditLogService
 import com.elekeza.backend.institution.GuardianLinkRepository
 import org.springframework.http.HttpStatus
@@ -31,8 +32,8 @@ import java.util.UUID
  *
  * This is a defensible technical position, not a legal ruling. A Kenyan
  * data-protection review may require more (e.g. actual deletion of academic
- * rows after a retention window) — see
- * docs/operations/ELEKEZA_PRIVACY_CONSENT_ERASURE_RETENTION.md.
+ * rows after a retention window) — see docs/engineering/ENGINEERING.md and
+ * docs/product/PRODUCT.md.
  */
 @Service
 class AccountErasureService(
@@ -136,7 +137,15 @@ class AccountErasureService(
     fun eraseSelf(actor: User, reason: String?): ErasureResult =
         erase(target = actor, actorId = actor.id, reason = reason ?: "USER_REQUEST")
 
-    /** Administrative erasure of another account (ADMIN only, enforced at the edge). */
+    /**
+     * Administrative erasure of another account.
+     *
+     *  * Platform ADMIN: any other account.
+     *  * SCHOOL_ADMIN: a STUDENT, TEACHER or GUARDIAN in its own school only.
+     *
+     * The school scope is enforced here, not only at the controller, so every
+     * caller passes through the same rule.
+     */
     @Transactional
     fun eraseByAdmin(actor: User, targetUserId: Long, reason: String?): ErasureResult {
         val target = userRepository.findById(targetUserId).orElseThrow {
@@ -146,6 +155,23 @@ class AccountErasureService(
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "Use the self-service erasure endpoint for your own account"
+            )
+        }
+        when (actor.role) {
+            UserRole.ADMIN -> Unit
+            UserRole.SCHOOL_ADMIN -> {
+                val sameSchool = target.institutionId != null && target.institutionId == actor.institutionId
+                val managedRole = target.role in setOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.GUARDIAN)
+                if (!sameSchool || !managedRole) {
+                    throw ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "A school administrator can erase only learner, teacher or guardian accounts in its own school"
+                    )
+                }
+            }
+            else -> throw ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Only an administrator can erase another account"
             )
         }
         return erase(target, actor.id, reason ?: "ADMIN_REQUEST")
