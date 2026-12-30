@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elekeza 2027 — Financial Model</title>
+<style>
+  :root { --ink:#1c1b1a; --muted:#6b6560; --line:#dcd6cf; --paper:#fbf9f6; --accent:#0f6b5c; --warn:#a33b1f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 Georgia, "Times New Roman", serif; color:var(--ink); background:var(--paper); }
+  header, main { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  header { padding-top:32px; }
+  h1 { font-size: 30px; margin:0 0 4px; letter-spacing:-0.01em; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  h2 { font-size: 19px; margin:32px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+  label { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:4px; }
+  input { width:100%; padding:7px 8px; border:1px solid var(--line); background:#fff; font:inherit; }
+  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; }
+  th, td { text-align:right; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  thead th { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .pos { color:var(--accent); } .neg { color:var(--warn); }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-top:12px; }
+  .kpi { background:#fff; border:1px solid var(--line); padding:12px 14px; }
+  .kpi b { display:block; font-size:20px; margin-top:4px; }
+  .kpi span { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
+  button { font:inherit; padding:7px 14px; border:1px solid var(--ink); background:#fff; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; }
+  .note { font-size:13px; color:var(--muted); }
+  svg { width:100%; height:auto; background:#fff; border:1px solid var(--line); margin-top:8px; }
+  .legend { display:flex; gap:18px; font-size:13px; margin-top:6px; }
+  .sw { display:inline-block; width:10px; height:10px; margin-right:6px; }
+  .flag { border-left:3px solid var(--warn); padding:8px 12px; background:#fff; font-size:14px; margin-top:10px; }
+@media print { body { background:#fff; } button,.row { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Elekeza 2027 — Financial Model</h1>
+  <p class="sub">Editable three-scenario model for AD Group / Afrika Digitalis. All amounts in Kenyan shillings.
+  Every figure below is a <b>modelled assumption</b>, not a validated price or a booked sale.</p>
+</header>
+
+<main>
+  <div class="row">
+    <button class="primary" data-preset="worst">Worst case</button>
+    <button data-preset="baseline">Baseline</button>
+    <button data-preset="best">Best case</button>
+  </div>
+
+  <div class="grid">
+    <div><label>Schools by December</label><input type="number" id="schools" value="20" min="0" step="1"></div>
+    <div><label>Average monthly fee (KSh)</label><input type="number" id="arpu" value="10000" min="0" step="500"></div>
+    <div><label>Onboarding fee (KSh)</label><input type="number" id="onboard" value="15000" min="0" step="1000"></div>
+    <div><label>Monthly churn (%)</label><input type="number" id="churn" value="2" min="0" max="20" step="0.5"></div>
+    <div><label>Collection rate (%)</label><input type="number" id="collect" value="92" min="0" max="100" step="1"></div>
+    <div><label>Fixed cost per month (KSh)</label><input type="number" id="fixed" value="190000" min="0" step="10000"></div>
+    <div><label>Cost to onboard one school (KSh)</label><input type="number" id="impl" value="12000" min="0" step="1000"></div>
+    <div><label>Customer acquisition cost (KSh)</label><input type="number" id="cac" value="35000" min="0" step="1000"></div>
+    <div><label>AI cost per school / month (KSh)</label><input type="number" id="ai" value="400" min="0" step="50"></div>
+    <div><label>Support cost per school / month (KSh)</label><input type="number" id="support" value="800" min="0" step="50"></div>
+    <div><label>First sale month</label><input type="number" id="start" value="2" min="1" max="12" step="1"></div>
+    <div><label>Ramp shape</label>
+      <select id="shape" style="width:100%;padding:7px 8px;border:1px solid var(--line);background:#fff;font:inherit">
+        <option value="linear">Linear</option>
+        <option value="back">Back-loaded</option>
+        <option value="front">Front-loaded</option>
+      </select>
+    </div>
+  </div>
+
+  <h2>Year-one results</h2>
+  <div class="kpis" id="kpis"></div>
+
+  <h2>Monthly schedule</h2>
+  <table id="monthly"><thead><tr>
+    <th>Month</th><th>Active schools</th><th>New</th><th>Subscription</th><th>Onboarding</th>
+    <th>Cash in</th><th>Direct cost</th><th>Fixed</th><th>Net cash</th>
+  </tr></thead><tbody></tbody></table>
+  <p class="note">Cash in applies the collection rate to billings. Subscription revenue is recognised
+  as billed; cash may arrive 30–45 days later.</p>
+
+  <h2>Revenue and cash</h2>
+  <svg id="chart" viewBox="0 0 760 260" role="img" aria-label="Monthly revenue and cumulative cash"></svg>
+  <div class="legend">
+    <span><i class="sw" style="background:#0f6b5c"></i>Subscription revenue</span>
+    <span><i class="sw" style="background:#c9a227"></i>Onboarding revenue</span>
+    <span><i class="sw" style="background:#a33b1f"></i>Cumulative net cash</span>
+  </div>
+
+  <h2>Sensitivity — schools by December</h2>
+  <table id="sens"><thead><tr><th>Schools</th><th>Exit MRR</th><th>Year-one revenue</th><th>Net cash</th><th>Break-even?</th></tr></thead><tbody></tbody></table>
+
+  <h2>Break-even</h2>
+  <table>
+    <tr><td>Contribution per school per month</td><td id="contrib"></td></tr>
+    <tr><td>Schools needed to cover fixed cost</td><td id="be"></td></tr>
+    <tr><td>CAC payback (months)</td><td id="payback"></td></tr>
+    <tr><td>Working capital (1.2 months billings + 3 months fixed)</td><td id="wc"></td></tr>
+  </table>
+
+  <div class="flag">
+    <b>Read this honestly.</b> These are plans, not forecasts validated by a market. The pricing
+    hypotheses (KSh 5,000 / 10,000 / 20,000) have not been tested with a school. Replace every
+    assumption with a measured value after the first five sales conversations.
+  </div>
+
+  <p class="note" style="margin-top:24px">Elekeza 2027 · Financial model v1 · 2026-12-13. Edit any input;
+  results recalculate in this browser. No data leaves the page.</p>
+</main>
+
+<script>
+const presets = {
+  worst:    { schools:5,  arpu:6000,  onboard:10000, churn:4,   collect:85, fixed:190000, impl:12000, cac:35000, ai:300, support:800, start:5, shape:"back" },
+  baseline: { schools:20, arpu:10000, onboard:15000, churn:2,   collect:92, fixed:190000, impl:12000, cac:35000, ai:400, support:800, start:2, shape:"linear" },
+  best:     { schools:50, arpu:14000, onboard:20000, churn:1.5, collect:96, fixed:190000, impl:12000, cac:30000, ai:500, support:800, start:1, shape:"front" }
+};
+const $ = id => document.getElementById(id);
+const fmt = n => "KSh " + Math.round(n).toLocaleString("en-KE");
+const pct = n => (n*100).toFixed(1) + "%";
+
+function read() {
+  return {
+    schools: +$("schools").value || 0,
+    arpu: +$("arpu").value || 0,
+    onboard: +$("onboard").value || 0,
+    churn: (+$("churn").value || 0)/100,
+    collect: (+$("collect").value || 0)/100,
+    fixed: +$("fixed").value || 0,
+    impl: +$("impl").value || 0,
+    cac: +$("cac").value || 0,
+    ai: +$("ai").value || 0,
+    support: +$("support").value || 0,
+    start: Math.min(12, Math.max(1, +$("start").value || 1)),
+    shape: $("shape").value
+  };
+}
+
+function ramp(total, start, shape) {
+  const span = 13 - start;
+  if (total <= 0 || span <= 0) return Array(12).fill(0);
+  let weights = [];
+  for (let i=0;i<span;i++) {
+    if (shape === "linear") weights.push(1);
+    else if (shape === "back") weights.push(0.6 + i*0.08);
+    else weights.push(1.4 - i*0.08);
+  }
+  const sum = weights.reduce((a,b)=>a+b,0);
+  let cum = 0, out = Array(12).fill(0);
+  for (let i=0;i<span;i++) {
+    cum += weights[i];
+    const before = Math.round(total * (cum - weights[i])/sum);
+    const after = i === span-1 ? total : Math.round(total * cum/sum);
+    out[start-1+i] = after - before;
+  }
+  return out;
+}
+
+function compute(p) {
+  const adds = ramp(p.schools, p.start, p.shape);
+  const rows = [];
+  let active = 0, cumCash = 0, subTotal = 0, onbTotal = 0, cashIn = 0;
+  let directTotal = 0, serviceTotal = 0, acqTotal = 0, fixedTotal = 0;
+  for (let m=0;m<12;m++) {
+    active = Math.round(active * (1 - p.churn));
+    active += adds[m];
+    const sub = active * p.arpu;
+    const onb = adds[m] * p.onboard;
+    const billings = sub + onb;
+    const cash = billings * p.collect;
+    const service = active * (p.ai + p.support) + adds[m] * p.impl;
+    const acq = adds[m] * p.cac;
+    const direct = service + acq;
+    const net = cash - direct - p.fixed;
+    cumCash += net;
+    subTotal += sub; onbTotal += onb; cashIn += cash;
+    directTotal += direct; serviceTotal += service; acqTotal += acq; fixedTotal += p.fixed;
+    rows.push({ m:m+1, active, adds:adds[m], sub, onb, cash, direct, fixed:p.fixed, net });
+  }
+  const revenue = subTotal + onbTotal;
+  return { rows, active, subTotal, onbTotal, revenue, cashIn, directTotal, serviceTotal, acqTotal, fixedTotal,
+           cumCash, exitMrr: active*p.arpu, arr: active*p.arpu*12 };
+}
+
+function render() {
+  const p = read();
+  const r = compute(p);
+
+  const k = [
+    ["Exit MRR", fmt(r.exitMrr)],
+    ["ARR run rate", fmt(r.arr)],
+    ["Year-one revenue", fmt(r.revenue)],
+    ["Cash collected", fmt(r.cashIn)],
+    ["Net operating cash", fmt(r.cumCash)],
+    ["Gross margin (service cost)", pct(r.revenue ? (r.revenue - r.serviceTotal)/r.revenue : 0)],
+    ["Schools in December", r.active]
+  ];
+  $("kpis").innerHTML = k.map(([a,b]) => `<div class="kpi"><span>${a}</span><b>${b}</b></div>`).join("");
+
+  $("monthly").querySelector("tbody").innerHTML = r.rows.map(row =>
+    `<tr><td>M${row.m}</td><td>${row.active}</td><td>${row.adds}</td>
+     <td>${fmt(row.sub)}</td><td>${fmt(row.onb)}</td><td>${fmt(row.cash)}</td>
+     <td>${fmt(row.direct)}</td><td>${fmt(row.fixed)}</td>
+     <td class="${row.net<0?'neg':'pos'}">${fmt(row.net)}</td></tr>`).join("");
+
+  // Break-even
+  const contrib = p.arpu - p.ai - p.support;
+  $("contrib").textContent = fmt(contrib);
+  $("be").textContent = contrib > 0 ? Math.ceil(p.fixed/contrib) + " schools" : "not reachable";
+  $("payback").textContent = contrib > 0 ? (p.cac/contrib).toFixed(1) + " months" : "n/a";
+  $("wc").textContent = fmt(r.exitMrr*1.2 + p.fixed*3);
+
+  chart(r, p);
+  sensitivity(p);
+}
+
+function chart(r, p) {
+  const W=760, H=260, L=64, R=16, T=16, B=30;
+  const maxRev = Math.max(...r.rows.map(x=>x.sub+x.onb), 1);
+  const minCum = Math.min(0, ...r.rows.map(x=>x.cumCash));
+  const maxCum = Math.max(1, ...r.rows.map(x=>x.cumCash));
+  const x = i => L + i*(W-L-R)/11;
+  const yRev = v => T + (H-T-B) * (1 - v/maxRev);
+  const yCum = v => T + (H-T-B) * (1 - (v - minCum)/(maxCum-minCum));
+  const bw = 22;
+  let s = `<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#dcd6cf"/>`;
+  for (let i=0;i<12;i++) {
+    const row = r.rows[i];
+    const top = yRev(row.sub);
+    const hSub = (H-B) - top;
+    const topO = yRev(row.sub+row.onb);
+    const hOnb = top - topO;
+    s += `<rect x="${x(i)-bw/2}" y="${top}" width="${bw}" height="${hSub}" fill="#0f6b5c" opacity=".85"/>`;
+    s += `<rect x="${x(i)-bw/2}" y="${topO}" width="${bw}" height="${hOnb}" fill="#c9a227" opacity=".9"/>`;
+    s += `<text x="${x(i)}" y="${H-10}" font-size="10" text-anchor="middle" fill="#6b6560">M${i+1}</text>`;
+  }
+  const pts = r.rows.map((row,i)=>`${x(i)},${yCum(row.cumCash)}`).join(" ");
+  s += `<polyline points="${pts}" fill="none" stroke="#a33b1f" stroke-width="2"/>`;
+  s += `<line x1="${L}" y1="${yCum(0)}" x2="${W-R}" y2="${yCum(0)}" stroke="#a33b1f" stroke-dasharray="3 3" opacity=".4"/>`;
+  s += `<text x="4" y="${T+10}" font-size="10" fill="#6b6560">${(maxRev/1000).toFixed(0)}k</text>`;
+  s += `<text x="4" y="${H-B}" font-size="10" fill="#6b6560">0</text>`;
+  $("chart").innerHTML = s;
+}
+
+function sensitivity(p) {
+  const base = p.schools;
+  const list = [...new Set([Math.max(0, Math.round(base*0.25)), Math.max(0, Math.round(base*0.5)),
+    base, Math.round(base*1.5), base*2])];
+  $("sens").querySelector("tbody").innerHTML = list.map(n => {
+    const q = {...p, schools:n};
+    const r = compute(q);
+    const contrib = p.arpu - p.ai - p.support;
+    const be = contrib>0 ? Math.ceil(p.fixed/contrib) : Infinity;
+    return `<tr><td>${n}</td><td>${fmt(r.exitMrr)}</td><td>${fmt(r.revenue)}</td>
+      <td class="${r.cumCash<0?'neg':'pos'}">${fmt(r.cumCash)}</td>
+      <td>${r.active>=be?'Yes':'No (' + be + ' needed)'}</td></tr>`;
+  }).join("");
+}
+
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  const p = presets[b.dataset.preset];
+  Object.entries(p).forEach(([k,v]) => { if ($(k)) $(k).value = v; });
+  render();
+}));
+document.querySelectorAll("input, select").forEach(el => el.addEventListener("input", render));
+render();
+</script>
+</body>
+</html>

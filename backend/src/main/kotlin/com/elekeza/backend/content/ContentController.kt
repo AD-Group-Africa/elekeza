@@ -1,8 +1,16 @@
 package com.elekeza.backend.content
 
 import com.elekeza.backend.auth.User
+import com.elekeza.backend.common.StorageException
+import com.elekeza.backend.common.StorageProvider
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.core.io.InputStreamResource
+import org.springframework.http.ContentDisposition
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -19,7 +27,9 @@ class ContentController(
     private val processingService: ContentProcessingService,
     private val textExtractor: TextExtractor,
     private val objectMapper: ObjectMapper,
-    private val accessGuard: ContentAccessGuard
+    private val accessGuard: ContentAccessGuard,
+    private val storageProvider: StorageProvider,
+    @Value("\${app.upload-dir:uploads}") private val uploadDirPath: String
 ) {
 
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -31,6 +41,22 @@ class ContentController(
     )
 
     private val MAX_FILE_SIZE = 10L * 1024 * 1024 // 10 MB
+
+    // Server-side content-type mapping: the client-supplied MIME type is never trusted.
+    private val CONTENT_TYPES = mapOf(
+        "pdf" to "application/pdf",
+        "doc" to "application/msword",
+        "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "txt" to "text/plain",
+        "rtf" to "application/rtf",
+        "odt" to "application/vnd.oasis.opendocument.text",
+        "png" to "image/png",
+        "jpg" to "image/jpeg",
+        "jpeg" to "image/jpeg",
+        "gif" to "image/gif",
+        "svg" to "image/svg+xml",
+        "bmp" to "image/bmp"
+    )
 
     // ── POST /api/content/upload/text ──────────────────────────────────────
     // Educational content is created by teachers/school admins — learners
@@ -117,25 +143,24 @@ class ContentController(
             )
         }
 
-        // 3. Generate storage name (UUID + flattened original name) and save to local storage.
-        // The stored name must never contain path separators or traversal
-        // sequences: it is a single flat filename inside uploadDir, no matter
-        // what the client supplied as the original filename.
+        // 3. Tenant-scoped storage key (UUID + flattened original name).
+        // The key is validated by the storage provider and can never contain
+        // path separators or traversal sequences.
         val sanitizedName = sanitizeStoredFileName(originalFilename)
-        val storageName = UUID.randomUUID().toString() + "-" + sanitizedName
-        val uploadDir = File("uploads")
-        uploadDir.mkdirs()
-        // Absolute target: MultipartFile.transferTo resolves relative paths
-        // against Tomcat's temp repository, not the app's working directory.
-        val targetPath = java.nio.file.Paths.get(uploadDir.absolutePath, storageName)
+        val storedFilename = UUID.randomUUID().toString() + "-" + sanitizedName
+        val keyPrefix = user.institutionId?.let { "institutions/$it/content" } ?: "users/${user.id}/content"
+        val storageName = "$keyPrefix/$storedFilename"
+        val resolvedContentType = CONTENT_TYPES[extension] ?: "application/octet-stream"
         try {
-            file.transferTo(targetPath.toFile())
-        } catch (e: java.io.IOException) {
+            storageProvider.uploadAt(storageName, resolvedContentType, file.inputStream)
+        } catch (e: StorageException) {
             logger.warn("Could not store uploaded file '{}': {}", originalFilename, e.message)
             throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "The uploaded file could not be stored. Use a plain filename and try again."
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "The uploaded file could not be stored. Try again later."
             )
+        } catch (e: IllegalArgumentException) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The uploaded file name is not valid.")
         }
 
         // 4. Honor the submitted title when present (Sprint 3: the title field
@@ -158,6 +183,8 @@ class ContentController(
             title = contentTitle,
             originalFilename = originalFilename,
             filePath = storageName,
+            contentType = resolvedContentType,
+            fileSize = file.size,
             status = ContentStatus.UPLOADING,
             rawText = rawText,
             wordCount = rawText?.split(Regex("\\s+"))?.size ?: 0
@@ -200,6 +227,52 @@ class ContentController(
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found") }
         accessGuard.requireAccess(user, content)
         return LessonView.render(content, objectMapper)
+    }
+
+    // ── GET /api/content/files/{id} ─────────────────────────────────────────
+    /** Private download: access is checked server-side; the object is never public. */
+    @GetMapping("/files/{id}")
+    fun downloadFile(@PathVariable id: Long, @AuthenticationPrincipal user: User): ResponseEntity<InputStreamResource> {
+        val content = contentRepository.findById(id)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "File not found") }
+        accessGuard.requireAccess(user, content)
+        val key = content.filePath ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "File not found")
+        val stream = try {
+            storageProvider.download(key)
+        } catch (e: StorageException) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "File storage is unavailable")
+        } ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "File not found")
+        val contentType = content.contentType
+            ?: storageProvider.metadata(key)?.contentType
+            ?: MediaType.APPLICATION_OCTET_STREAM_VALUE
+        val filename = content.originalFilename?.takeIf { it.isNotBlank() } ?: "file"
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(contentType))
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+            .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+            .body(InputStreamResource(stream))
+    }
+
+    // ── DELETE /api/content/{id} ────────────────────────────────────────────
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('TEACHER', 'SCHOOL_ADMIN', 'ADMIN')")
+    fun deleteContent(@PathVariable id: Long, @AuthenticationPrincipal user: User): Map<String, Any> {
+        val content = contentRepository.findById(id)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found") }
+        if (user.role.name != "ADMIN" && content.userId != user.id) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can only delete content you uploaded")
+        }
+        val key = content.filePath
+        if (!key.isNullOrBlank()) {
+            runCatching { storageProvider.delete(key) }
+                .onFailure { logger.warn("Could not delete stored object for content {}", id) }
+        }
+        try {
+            contentRepository.delete(content)
+        } catch (e: org.springframework.dao.DataIntegrityViolationException) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "This lesson is in use and cannot be deleted")
+        }
+        return mapOf("deleted" to true, "id" to id)
     }
 
     // ── GET /api/content/status/{id} ────────────────────────────────────────

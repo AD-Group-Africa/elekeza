@@ -1,0 +1,17 @@
+# Elekeza backup schedule examples (copy to the host's scheduler; never commit secrets)
+#
+# Linux cron (daily 01:30 UTC):
+#   30 1 * * * cd /opt/elekeza && PGDATABASE=elekeza PGHOST=db.internal PGUSER=backup \
+#     BACKUP_DIR=/var/backups/elekeza BACKUP_ENCRYPTION_KEY_FILE=/etc/elekeza/backup.key \
+#     BACKUP_OFFSITE_REMOTE=r2:elekeza-backups/db \
+#     /opt/elekeza/scripts/backup-database.sh >> /var/log/elekeza-backup.log 2>&1
+#
+# Weekly restore drill (Sunday 03:00 UTC) into a throwaway database, then drop it:
+#   0 3 * * 0 cd /opt/elekeza && LATEST=$(ls -1t /var/backups/elekeza/elekeza-*.dump* | head -1) && \
+#     scripts/restore-database.sh "$LATEST" elekeza_restore_drill && \
+#     psql -d elekeza_restore_drill -Atc "select count(*) from information_schema.tables where table_schema='public';"
+#
+# Windows Task Scheduler (run as a service account, Git Bash):
+#   Program: C:\Program Files\Git\bin\bash.exe
+#   Arguments: -lc "cd /c/elekeza && PGDATABASE=elekeza BACKUP_DIR=/c/backups/elekeza scripts/backup-database.sh"
+#   Trigger: Daily 01:30; enable "Run whether user is logged on or not".

@@ -10,7 +10,7 @@ load_dotenv()
 
 import config
 from langfuse_client import init_langfuse
-from ai_client import init_ai_clients
+from ai_client import init_ai_clients, reset_usage_acc, get_usage_acc
 from security import InternalAuthMiddleware
 from endpoints.simplify import router as simplify_router
 from endpoints.quiz import router as quiz_router
@@ -39,6 +39,26 @@ app = FastAPI(
 )
 
 app.add_middleware(InternalAuthMiddleware)
+
+
+@app.middleware("http")
+async def ai_usage_headers(request: Request, call_next):
+    """Emit per-request AI usage metadata for backend accounting.
+
+    Tokens are only marked reported when the provider returned nonzero usage
+    metadata; the backend stores null otherwise and never invents a count.
+    """
+    reset_usage_acc()
+    response = await call_next(request)
+    acc = get_usage_acc()
+    if acc and acc.get("calls", 0) > 0:
+        response.headers["X-AI-Usage-Reported"] = "true" if acc.get("reported") else "false"
+        response.headers["X-AI-Input-Tokens"] = str(acc.get("input_tokens", 0))
+        response.headers["X-AI-Output-Tokens"] = str(acc.get("output_tokens", 0))
+        response.headers["X-AI-Model"] = str(acc.get("model") or "")
+        response.headers["X-AI-Provider"] = str(acc.get("provider") or "")
+        response.headers["X-AI-Fallback"] = "false"
+    return response
 app.include_router(process_router)
 app.include_router(simplify_router)
 app.include_router(quiz_router)

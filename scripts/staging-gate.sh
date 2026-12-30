@@ -123,7 +123,10 @@ log "0. Preconditions"
 port_free "$BE_PORT" || fail "port $BE_PORT is already in use — stop that process first (the gate never kills a process it did not start)"
 port_free "$FE_PORT" || fail "port $FE_PORT is already in use — stop that process first"
 echo "PostgreSQL $("$PSQL" -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres -tAc "show server_version" | tr -d ' \r\n') reachable; ports $BE_PORT/$FE_PORT free"
-export GRADLE_USER_HOME="$BACKEND/.gradle-user"
+# Reuse an existing Gradle cache when the caller provides GRADLE_USER_HOME.
+if [ -z "${GRADLE_USER_HOME:-}" ]; then
+  export GRADLE_USER_HOME="$BACKEND/.gradle-user"
+fi
 
 # ── 1. Backend boot JAR (prod artifact) ─────────────────────────────────────
 log "1. Backend boot JAR (prod artifact)"

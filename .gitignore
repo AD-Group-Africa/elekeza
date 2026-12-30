@@ -90,3 +90,6 @@ ai-elewa/repomix-*.xml
 
 # Android keystore + passwords — never commit
 keystore.properties
+
+# Local-only demo credentials handover (never commit)
+*.local.txt

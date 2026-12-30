@@ -29,6 +29,12 @@ data class Content(
     @Column(name = "file_path", columnDefinition = "TEXT")
     val filePath: String? = null,
 
+    @Column(name = "content_type", length = 150)
+    val contentType: String? = null,
+
+    @Column(name = "file_size")
+    val fileSize: Long? = null,
+
     @Column(name = "sne_type", length = 50)
     val sneType: String? = null,
 

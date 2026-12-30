@@ -43,19 +43,6 @@ def _resolve_tesseract_cmd() -> str:
 TESSERACT_CMD = _resolve_tesseract_cmd()
 
 
-def _configure_tesseract():
-    try:
-        import pytesseract
-        pytesseract.pytesseract.tesseract_cmd = TESSERACT_CMD
-        logger.debug(f"Tesseract configured at: {TESSERACT_CMD}")
-    except ImportError:
-        raise AIServiceError(ErrorResponse(
-            error_code=ERROR_OCR_FAILED,
-            message="pytesseract is not installed.",
-            stage="ocr",
-        ))
-
-
 def _clean_ocr_output(raw_text: str) -> str:
     text = unicodedata.normalize("NFKC", raw_text)
     text = "".join(
@@ -69,7 +56,6 @@ def _clean_ocr_output(raw_text: str) -> str:
 
 
 async def extract_text_from_image(base64_image: str, media_type: str) -> str:
-    _configure_tesseract()
     extension = MEDIA_TYPE_EXTENSIONS.get(media_type, ".jpg")
     tmp_path = None
 
@@ -116,7 +102,22 @@ async def extract_text_from_image(base64_image: str, media_type: str) -> str:
 def _run_tesseract(image_path: str) -> str:
     try:
         import pytesseract
+    except ImportError:
+        raise AIServiceError(ErrorResponse(
+            error_code=ERROR_OCR_FAILED,
+            message="pytesseract is not installed.",
+            stage="ocr",
+        ))
+    try:
         from PIL import Image
+    except ImportError:
+        raise AIServiceError(ErrorResponse(
+            error_code=ERROR_OCR_FAILED,
+            message="Pillow is not installed.",
+            stage="ocr",
+        ))
+
+    try:
         pytesseract.pytesseract.tesseract_cmd = TESSERACT_CMD
         img = Image.open(image_path)
         return pytesseract.image_to_string(img, lang="eng")

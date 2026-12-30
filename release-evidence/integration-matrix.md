@@ -32,3 +32,96 @@ Verified live 2026-10-02. "Tested" = evidence exists from this engagement (probe
 
 - AI service reads `AI_PROVIDER` / `AI_API_KEY` / `INTERNAL_SECRET` from `ai-elewa/.env` (config.py) — `GROQ_API_KEY` in `backend/.env` is a separate backend-side value.
 - **P0 security finding (live-verified):** `ai-elewa/security.py` fails OPEN when `INTERNAL_SECRET` is unset (scratch instance: no-key POST → 422 schema error, not 401). Frozen release r2 must be superseded (r3) before any internet-facing deployment. Backend `dev-secret` fallback (`RealAiClient.kt:18`, `AiWebClientConfig.kt:15`) should also be removed (P2 hardening).
+
+
+
+
+
+
+indows PowerShell Copyright (C) Microsoft Corporation. All rights reserved. Try the new cross-platform PowerShell https://aka.ms/pscore6 PS C:\Users\thrillerpark\Desktop\Flagship Projects\Elekeza> cd ..\frontend; npx tsc --noEmit; npx vitest run cd : Cannot find path 'C:\Users\
+
+PASTED
+Three test suites, three different problems. None of them is a mystery, and only one is a real bug.
+
+1. Frontend: you ran from the wrong directory
+   Your first command was cd ..\frontend from inside Elekeza, which landed nowhere (the cd failed). So npx ran in the repo root, found no local typescript or vitest, and downloaded the wrong packages (tsc@2.0.4 is a deprecated stub, not TypeScript). Vitest then ran from the root, which explains the failures:
+
+window is not defined / document is not defined: the root-level run isn’t using the jsdom environment from your frontend Vitest config.
+Cannot find package '@/lib/roles': the @ alias is defined in frontend/vite.config.ts (or vitest.config.ts), which wasn’t picked up.
+Playwright Test did not expect test.describe(): Vitest swept up frontend/e2e/*.spec.ts, which are Playwright files and must not run under Vitest.
+Fix:
+
+powershell
+cd "C:\Users\thrillerpark\Desktop\Flagship Projects\Elekeza\frontend"
+npm install
+npx tsc --noEmit
+npx vitest run
+If the e2e specs are still collected, exclude them in your Vitest config:
+
+ts
+test: {
+environment: 'jsdom',
+exclude: ['e2e/**', 'node_modules/**'],
+}
+Run Playwright separately with npx playwright test. The 34 tests that passed in that run (phone, format, pluralize, etc.) were pure-logic tests that don’t need the environment, so expect the rest to pass once you’re in the right folder.
+
+2. ai-elewa (Python): 33 failures, two causes
+   31 failures are ConnectError [WinError 10061] in test_edge_cases.py. Those tests make real HTTP calls to BASE_URL, and nothing is listening. Start the FastAPI server first (in another terminal, with whatever command you normally use, e.g. uvicorn main:app --port 8000), then rerun. Longer term, these should either carry a marker (like your existing live) so they’re deselected by default, or use FastAPI’s TestClient so they don’t need a running server. The TestClient route is better, since several of them are pure validation checks (422s, auth 401s) that don’t need a live server at all.
+
+2 failures are No module named 'pytesseract' in test_ocr.py. Fix with:
+
+powershell
+pip install pytesseract
+You also need the Tesseract binary installed, with TESSERACT_CMD in utils/ocr.py pointing at it. Alternatively, mock _configure_tesseract in those two tests, since they already patch _run_tesseract, and the import check is what’s breaking them.
+
+3. Backend (Kotlin): one real failure
+   432 tests ran and 1 failed:
+
+GuardianRevocationAuthorizationTest > re-linking a revoked guardian reuses the row instead of creating a duplicate()
+AssertionError at GuardianRevocationAuthorizationTest.kt:302
+This is the only genuine code or test-logic issue. The test expects that re-linking a revoked guardian reuses the existing row, and the assertion at line 302 says that isn’t happening. Open the HTML report from the output (backend/build/reports/tests/test/index.html) to see the expected vs actual values. The likely culprits are:
+
+the re-link path inserting a new row instead of reactivating the revoked one (a missing lookup by guardian/learner pair that includes revoked status), or
+a unique constraint or a status filter that excludes revoked rows, so the lookup never finds the old row.
+If you paste the test around line 302 and the re-link service method, I can pinpoint it. Since this is a guardian authorization path in a learner-safety product, it’s worth getting right rather than loosening the assertion.
+
+Suggested order
+Frontend: rerun from the correct directory (should clear nearly everything).
+Python: start the server, install pytesseract, rerun.
+Backend: look at the one guardian re-link failure.
+Want me to dig into the guardian test if you send the two files?
+
+
+Windows PowerShell Copyright (C) Microsoft Corporation. All rights reserved. Try the new cross-platform PowerShell https://aka.ms/pscore6 PS C:\Users\thrillerpark\Desktop\Flagship Projects\Elekeza> cd "C:\Users\thrillerpark\Desktop\Flagship Projects\Elekeza\frontend" PS C:\Users\thrillerpark
+
+PASTED
+The frontend is clean now: tsc --noEmit printed nothing (no type errors), and Vitest reports 14 files and 101 tests, all passing. That confirms the earlier failures were purely the wrong-directory run, not real bugs.
+
+Two minor things in that output are worth a look, neither blocking:
+
+1. Received true for a non-boolean attribute jsx (in the Celebration and LearningCompanion tests)
+
+This is almost certainly a <style jsx> block (styled-jsx syntax) in those components. Plain React doesn’t understand that attribute, so it lands on the DOM element as a warning. It’s harmless to the tests, but it means either styled-jsx isn’t set up in your Vite build (so those styles may not be applying in the real app either) or it’s a leftover from a Next.js pattern. Search for <style jsx in src/features/learner/components/ and switch to CSS modules, Tailwind classes, or a regular <style> tag if styled-jsx isn’t intended.
+
+2. Vite config warning about configLoader: 'native'
+
+vitest.config.ts uses ESM import syntax but is being loaded as CommonJS. Either add "type": "module" to frontend/package.json or rename the file to vitest.config.mts. Setting "type": "module" can affect other config files (like a postcss.config.js or tailwind.config.js using module.exports), so renaming to .mts is the lower-risk option.
+
+Separately, npm install reported 17 vulnerabilities, including 1 critical and 2 high. Run npm audit to see which packages are affected before you ship. Many are often dev-only dependencies, but the critical one is worth checking. I’d avoid npm audit fix --force blindly, since it can introduce breaking major-version bumps.
+
+That leaves two items from the earlier run:
+
+Python (ai-elewa): start the FastAPI server and install pytesseract (plus the Tesseract binary), then rerun.
+Backend: the single failing GuardianRevocationAuthorizationTest re-link case. If you paste the test around line 302 and the re-link service method, I can find the cause.
+Also, you haven’t run the Playwright e2e specs yet. Those need the app and backend running, so they’re a separate step once the above is settled.
+
+
+
+
+
+Claude is AI and can make mistakes.
+SELECT
+
+EXPORT
+
+Claude finished the response

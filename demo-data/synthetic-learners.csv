@@ -1,0 +1,11 @@
+firstName,lastName,grade,sneType,guardianEmail,guardianPhone,guardianName,guardianRelationship
+Amina,Demo,Grade 4,DYSLEXIA,guardian.demo1@example.com,+254700000001,Fatuma Demo,Mother
+Baraka,Demo,Grade 4,NONE,guardian.demo2@example.com,+254700000002,Joseph Demo,Father
+Chiku,Demo,Grade 5,ADHD,guardian.demo3@example.com,+254700000003,Mary Demo,Mother
+Daudi,Demo,Grade 5,AUTISM,,,,
+Esther,Demo,Grade 6,INTELLECTUAL_DISABILITY,guardian.demo5@example.com,+254700000005,Peter Demo,Father
+Faraja,Demo,Grade 6,DYSCALCULIA,guardian.demo6@example.com,+254700000006,Agnes Demo,Mother
+Gathoni,Demo,Grade 4,NONE,,,,
+Hassan,Demo,Grade 5,DYSLEXIA,guardian.demo8@example.com,+254700000008,Halima Demo,Mother
+Imani,Demo,Grade 6,ADHD,guardian.demo9@example.com,+254700000009,Samuel Demo,Father
+Jabari,Demo,Grade 4,INTELLECTUAL_DISABILITY,,,,

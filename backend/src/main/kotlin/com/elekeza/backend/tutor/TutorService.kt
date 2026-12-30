@@ -2,6 +2,7 @@ package com.elekeza.backend.tutor
 
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.common.ai.AiClient
+import com.elekeza.backend.common.ai.RealAiClient
 import com.elekeza.backend.analytics.EngagementService
 import com.elekeza.backend.common.ai.LearnerContext
 import com.elekeza.backend.common.ai.TutorChatMessage
@@ -66,9 +67,13 @@ class TutorService(
 
     private val practiceSessions: ConcurrentMap<String, PracticeSession> = ConcurrentHashMap()
 
-    /** Honest capability flag for the UI: is a live AI provider configured? */
+    /**
+     * Honest capability flag for the UI: is a LIVE AI provider configured?
+     * A mock/deterministic client exists in dev but must never be reported as
+     * a provider, nor may its canned reply be labelled "provider".
+     */
     val providerConfigured: Boolean
-        get() = aiClient != null
+        get() = aiClient is RealAiClient
 
     companion object {
         private const val MAX_SESSIONS = 5_000
@@ -134,8 +139,10 @@ class TutorService(
         body: String,
         deterministicContent: String
     ): Pair<String, String> {
-        val client = aiClient ?: return deterministicContent to "deterministic"
-        return runCatching {
+        val client = aiClient
+        if (client !is RealAiClient) return deterministicContent to "deterministic"
+        return com.elekeza.backend.aiusage.AiUsageContext.with("TUTOR", user.id, user.institutionId) {
+        runCatching {
             val request = TutorChatRequest(
                 learnerContext = buildLearnerContext(user),
                 messages = listOf(
@@ -151,6 +158,7 @@ class TutorService(
                 result.reply to "provider"
             }
         }.getOrElse { deterministicContent to "deterministic" }
+        }
     }
 
     private fun buildLearnerContext(user: User): LearnerContext {

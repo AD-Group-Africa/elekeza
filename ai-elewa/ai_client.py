@@ -1,11 +1,46 @@
 import time
 import logging
+from contextvars import ContextVar
 from typing import Optional
 import config
 from langfuse_client import trace_ai_call
 from models.errors import AIServiceError, ErrorResponse, ERROR_TIMEOUT, ERROR_RATE_LIMIT, ERROR_SCHEMA_INVALID
 
 logger = logging.getLogger(__name__)
+
+# Per-request usage accumulator: populated by complete() and emitted as
+# response headers by main.py so the backend can record token usage without
+# changing any public JSON response contract.
+_usage_acc: ContextVar[Optional[dict]] = ContextVar("ai_usage_acc", default=None)
+
+
+def reset_usage_acc() -> dict:
+    acc = {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "calls": 0,
+        "model": None,
+        "provider": config.AI_PROVIDER,
+        "reported": False,
+    }
+    _usage_acc.set(acc)
+    return acc
+
+
+def get_usage_acc() -> dict:
+    return _usage_acc.get() or {}
+
+
+def record_usage_in_acc(model: str, input_tokens: int, output_tokens: int) -> None:
+    acc = _usage_acc.get()
+    if acc is None:
+        return
+    acc["calls"] = acc.get("calls", 0) + 1
+    acc["model"] = model
+    if input_tokens or output_tokens:
+        acc["reported"] = True
+        acc["input_tokens"] = acc.get("input_tokens", 0) + int(input_tokens)
+        acc["output_tokens"] = acc.get("output_tokens", 0) + int(output_tokens)
 
 # ---------------------------------------------------------------------------
 # Module-level async clients — created once at startup, reused every request
@@ -204,6 +239,9 @@ async def complete(
                     stage=stage,
                     retried=attempt > 0,
                 ))
+
+            # Record usage for the per-request response headers (backend accounting).
+            record_usage_in_acc(model, input_tokens, output_tokens)
 
             # Log successful call to Langfuse
             trace_ai_call(

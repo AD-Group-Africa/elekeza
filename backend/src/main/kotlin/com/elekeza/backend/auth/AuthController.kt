@@ -82,7 +82,16 @@ class AuthController(
     }
 
     @PostMapping("/forgot-password")
-    fun forgotPassword(@RequestBody @jakarta.validation.Valid req: ForgotPasswordRequest): ResponseEntity<Map<String, Any>> {
+    fun forgotPassword(
+        @RequestBody @jakarta.validation.Valid req: ForgotPasswordRequest,
+        request: HttpServletRequest
+    ): ResponseEntity<Map<String, Any>> {
+        // Throttle reset mail/requests per email+IP. The error is returned
+        // before account lookup, so it does not reveal whether the email exists.
+        val key = "forgot:${req.email.trim().lowercase()}:${request.remoteAddr ?: "unknown"}"
+        if (!loginRateLimiter.tryAcquire(key)) {
+            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many reset requests. Please try again later.")
+        }
         // Issues a single-use reset token for registered accounts and emails
         // it. The response never reveals whether the account exists.
         authService.forgotPassword(req.email.trim())
@@ -90,8 +99,19 @@ class AuthController(
     }
 
     @PostMapping("/reset-password")
-    fun resetPassword(@RequestBody @jakarta.validation.Valid req: ResetPasswordRequest): ResponseEntity<Map<String, Any>> {
-        authService.resetPassword(req.token, req.newPassword)
+    fun resetPassword(
+        @RequestBody @jakarta.validation.Valid req: ResetPasswordRequest,
+        request: HttpServletRequest,
+        response: HttpServletResponse
+    ): ResponseEntity<Map<String, Any>> {
+        val key = "reset:${request.remoteAddr ?: "unknown"}"
+        if (!loginRateLimiter.tryAcquire(key)) {
+            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many reset attempts. Please try again later.")
+        }
+        val user = authService.resetPassword(req.token, req.newPassword)
+        // A password reset must end existing sessions, not only change the hash.
+        refreshTokenRepository.deleteByUser(user)
+        clearRefreshCookie(response)
         return ResponseEntity.ok(mapOf("message" to "Your password has been reset. You can now sign in with your new password."))
     }
 

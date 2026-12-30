@@ -74,6 +74,7 @@ interface MpesaTransactionRepository : JpaRepository<MpesaTransaction, Long> {
     fun findByStatusInAndUpdatedAtBefore(statuses: Collection<String>, cutoff: Instant): List<MpesaTransaction>
 
     fun countByStatus(status: String): Long
+    fun findByStatusInOrderByCreatedAtDesc(statuses: Collection<String>): List<MpesaTransaction>
 
     /**
      * Atomically moves a NON-TERMINAL row to a new status. Returns the number of

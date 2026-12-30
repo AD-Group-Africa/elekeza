@@ -95,9 +95,13 @@ class ContentAdaptationService(
                 // The adaptation AI is preference-driven, never label-driven:
                 // no SNE/diagnostic information is ever sent to the provider,
                 // only the neutral learner context + the content text.
-                val lesson: LessonJSON = aiClient.simplifyText(
-                    SimplifyTextRequest(learnerContext = LearnerContext.fromSneType(learner.id, null), rawText = sourceText)
-                )
+                val lesson: LessonJSON = com.elekeza.backend.aiusage.AiUsageContext.with(
+                    "PERSONALIZATION", learner.id, learner.institutionId
+                ) {
+                    aiClient.simplifyText(
+                        SimplifyTextRequest(learnerContext = LearnerContext.fromSneType(learner.id, null), rawText = sourceText)
+                    )
+                }
                 val aiText = lesson.sections.joinToString("\n\n") { s ->
                     (if (s.heading.isNotBlank()) s.heading + "\n" else "") + s.body
                 }

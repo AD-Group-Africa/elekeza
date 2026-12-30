@@ -92,7 +92,8 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                         // browser session and cannot carry a CSRF token. Auth is
                         // already permitAll here, and the handler validates the
                         // payload itself (state machine, amount binding, known ids).
-                        "/api/payments/callback"
+                        "/api/payments/callback",
+                        "/api/sms/delivery-report"
                     )
             }
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter::class.java)
@@ -101,6 +102,7 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                     "/api/auth/**",
                     "/api/institutions/register",
                     "/api/payments/callback",
+                    "/api/sms/delivery-report",
                     "/api/waitlist/**",
                     "/actuator/health",
                     "/api/auth/csrf"

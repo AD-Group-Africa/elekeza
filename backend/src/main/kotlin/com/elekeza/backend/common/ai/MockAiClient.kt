@@ -65,7 +65,9 @@ class MockAiClient : AiClient {
         log.info("Mock: tutorChat")
         return TutorChatResponse(
             reply = "This is a mock tutor reply for: ${request.currentAction ?: "chat"}.",
-            actionHandled = request.currentAction
+            actionHandled = request.currentAction,
+            // Mark as fallback so no caller can present mock text as live AI.
+            fallback = true
         )
     }
 }

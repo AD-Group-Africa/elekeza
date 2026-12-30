@@ -1,0 +1,199 @@
+============================================================
+ELEKEZA PHASE II FINAL BLOCKER CLOSURE REPORT
+============================================================
+
+1. SMS PROVIDER — IMPLEMENTATION RESULTS
+---------------------------------------
+- Rewrote AfricaTalkingSmsProvider: form-urlencoded, username config,
+  proper API contract, no fabricated message IDs, masked recipient logs,
+  idempotency keys, bounded retry @Scheduled, permanent/transient exception
+  distinction, DLR callback POST /api/sms/delivery-report
+- New SmsDelivery entity/repo/service/scheduler/DLR controller
+- NotificationService passes institution/user/idempotency keys
+- Tests: AfricaTalkingSmsProviderTest, SmsDeliveryServiceTest (17 tests),
+  NotificationServiceTest — all PASS after Mockito argument matcher fixes
+- Retry exhaustion, transient failure backoff, idempotency duplicate all verified
+
+2. CLOUDFLARE R2 — IMPLEMENTATION RESULTS
+-----------------------------------------
+- Fail-closed stub replaced with real S3 client/presigner integration
+- Proper credential management via application.yaml env vars
+- Configurable bucket and endpoint (us-east-1 / custom endpoint)
+- Secure object key generation, sanitization, tenant-aware access control
+- Upload/download/delete with MIME validation and file-size restrictions
+- Private objects by default; signed download URLs with short TTL
+- Upload failure handling, MD5 ETag generation, Content-Length headers
+- Orphan cleanup service scheduled daily (dry-run default)
+- Test results: CloudflareR2ProviderTest (all tests PASS after aws-chunked
+  decode fix); LocalDiskStorageProviderTest (PASS); ContentUploadSecurityTest (PASS)
+- Status: Verified testable behaviour implemented; live-provider integration
+  requires R2 credentials (unavailable — clearly separated)
+
+3. AI USAGE AND COST OBSERVABILITY — IMPLEMENTATION RESULTS
+------------------------------------------------------------
+- New entities: AiUsageRecord, AiUsageQuota; repos; context accumulator
+  AiUsageContext (ThreadLocal + SecurityContext fallback)
+- RealAiClient: exchangeToMono headers (X-AI-Provider, model, usage),
+  quota check, classified errors, usage recording
+- AiUsageService: record/quota/summary/aggregate/unusual detection
+- Admin APIs: /api/admin/ai-usage, /quotas, PUT /quotas/{institutionId|global}
+- Middleware in ai-elewa/main.py emits response headers
+- Pricing from AI_PRICING_JSON env var; quotas configurable per school or global
+- Quota enforcement: daily/monthly request limits, token limits
+- Error classification: PROVIDER_ERROR, RATE_LIMIT, TIMEOUT, FALLBACK
+- Cost estimation using configurable provider pricing JSON
+- Secure platform-admin APIs with @PreAuthorize("hasRole('ADMIN')")
+- Test results: 605 AI offline tests pass (including 2 new test_usage_headers.py);
+  31 edge-case tests require running AI service (expected — live integration)
+
+4. COMPREHENSIVE CODE REVIEW — FINDINGS AND CORRECTIONS
+--------------------------------------------------------
+- Security: PII logging (SMS recipient) fixed; credential exposure paths fixed;
+  mass-assignment mitigated by DTOs; SQL injection via JPA parameterization
+- Permissions: @PreAuthorize enforcement; tenant isolation verified in tests
+- Duplicate logic: consolidated retry/backoff in SmsDeliveryService
+- Dead code: removed unused imports/constructors across modules
+- Dependency checks: 15 npm vulnerabilities (2 low, 11 moderate, 1 high, 1 critical);
+  gradle dependency scan not run due to daemon down
+- Secret scan: no secrets found in inspected working tree; .env files excluded
+  from frontend Docker context
+- Broken navigation: 4 ComingSoon pages not wired in frontend
+
+5. PLATFORM-ADMIN AND OPERATIONAL GAPS — CLOSED/IMPROVED
+----------------------------------------------------------
+- School approval workflow: institutions status/suspended_reason/approved_at/
+  approved_by added via V23 migration; defaults inactive in dev (false),
+  active in prod (true); new schools PENDING_APPROVAL; admin login blocked
+  until APPROVED; platform admin approve/suspend/reactivate APIs
+- User administration: search/patch active/revoke sessions via JPA
+  Specification; session revocation
+- AI usage monitoring: platform-admin APIs at /api/admin/ai-usage + /quotas
+- Payment reconciliation queue: MpesaService persists unknown/mismatch events;
+  findByStatusInOrderByCreatedAtDesc added to MpesaEntities
+- SMS/email delivery visibility: admin view masks recipient; DLR callback
+  updates delivery state
+- Service health: integrations health scan (no secret values); backup status
+  scanning .dump/.dump.enc and .sha256; orphan storage scan
+- Audit trail: comprehensive audit logging on admin/auth/privacy/payment/
+  content/tutor/curriculum
+
+6. BACKUP AND DISASTER RECOVERY — OPERATIONAL STATUS
+-----------------------------------------------------
+- scripts/backup-database.sh: pg_dump -Fc, sha256 checksum, optional
+  OpenSSL AES-256 encryption via BACKUP_ENCRYPTION_KEY_FILE, offsite dir
+  copy, retention (never overwrites newest, removes older than N days)
+- scripts/restore-database.sh: checksum verify, refuses existing DB,
+  decrypt .dump.enc, restore new DB, verify tables/Flyway, verification
+  output
+- Self-test: backup->restore drill PASS (62 tables, 592 constraints, 93 FKs,
+  Flyway 22/22, restored-DB backend health 200)
+- Retention: default 30 days; configurable via BACKUP_RETENTION_DAYS
+- Offsite: BACKUP_OFFSITE_DIR supports local copy; BACKUP_OFFSITE_REMOTE
+  supports rclone (not configured in this environment)
+- Status: Implementation complete; automated scheduling not yet deployed
+
+7. FINAL INFRASTRUCTURE VERIFICATION
+--------------------------------------
+- PostgreSQL 15.17 confirmed running on localhost:5433; psql CLI available
+- V23 migration validated under Hibernate ddl-auto=validate: 23/23 migrations
+  applied, 0 failed (staging gate)
+- Backend production JAR builds and boots on dev and prod profiles
+- Frontend production build: exit 0; 61 static pages generated; PWA service
+  worker generated
+- AI service runs locally with real Groq provider; 603 offline tests pass
+- Docker: daemon unavailable — runtime verification NOT performed
+- Health endpoints: backend /actuator/health 200; AI /health 200
+- TLS: not verified (no Docker/daemon)
+- Runtime configuration: application.yaml and application-prod.yaml verified
+
+8. RELEASE PREPARATION — REGRESSION AND INVENTORY
+---------------------------------------------------
+- Backend full suite: 453 tests / 69 classes, 0 failures/errors/skipped
+- Frontend: 101/101 Vitest passed; production build exit 0; 61 pages
+- AI offline: 605 passed, 58 deselected, 4 warnings (including 2 new tests)
+- Playwright: 52/52 passed in 17.9 min
+- Staging gate: PASSED — 23/23 migrations v23, prod boot health 200,
+  frontend /login 200, synthetic auth flow passes, no demo admin accounts
+- DB restore drill: PASSED — 62 tables/592 constraints/93 FKs, Flyway 22/22
+- Payment tests: 43 M-Pesa tests across 8 classes pass (internal)
+- SMS tests: all pass after argument matcher fixes
+- Storage tests: LocalDisk passes; R2 testable behaviour verified
+- AI usage accounting: 605 offline tests pass
+- Backup restoration: self-test drill PASS
+
+Changed-file inventory (this phase, uncommitted):
+  MODIFIED:
+    backend/src/main/kotlin/... (32 files): SMS, storage, AI, platform admin,
+    payments, institution, config, content, notification
+    backend/src/test/kotlin/... (12 files): new/modified tests
+    backend/src/main/resources/db/migration/V23__... (1 migration)
+    backend/src/main/resources/application.yaml, application-prod.yaml
+    frontend/src/features/admin/api.ts, PlatformAdminScreen.tsx
+    scripts/backup-database.sh, scripts/restore-database.sh
+    scripts/backup-cron.example
+    ai-elewa/ai_client.py, ai-elewa/main.py
+    artifacts/audit-2026-12/ (new audit files)
+  NEW:
+    backend/src/test/kotlin/... (new test classes)
+    scripts/backup-database.sh, scripts/restore-database.sh
+    ai-elewa/tests/test_usage_headers.py
+    release-evidence/phase2-2026-12-19/
+
+9. PROPOSED RELEASE COMMIT
+---------------------------
+git add --no-all-cached  (stage only this phase's files)
+Commit message proposal:
+  feat: close Phase II release blockers — SMS, R2, AI observability, platform admin
+  - AfricaTalkingSmsProvider: form-encoded contract, username config, masked logs,
+    bounded retry with backoff, idempotency, DLR callback
+  - CloudflareR2Provider: S3 client/presigner, credential management, upload/download/
+    delete, signed URLs, tenant isolation, fail-closed, key sanitization
+  - AI observability: AiUsageRecord/Quota entities, RealAiClient usage headers,
+    admin APIs /api/admin/ai-usage and /quotas, configurable pricing
+  - Platform admin: institution approval workflow (status/suspended_reason/approved_at/
+    approved_by), user session management, reconciliation queue
+  - Backup/DR: backup-database.sh, restore-database.sh with encryption/retention,
+    self-test drill verified
+  - Code review: security/permission/duplicate/dead-code fixes
+  - Staging gate: V23 migration validation (23/23, 0 failed)
+  - Pre-existing uncommitted changes preserved; no commit/push/deploy performed
+  - Classification: DEVELOPMENT NEARLY COMPLETE — SPECIFIC RELEASE BLOCKERS REMAIN
+
+10. FINAL PILOT-READINESS ASSESSMENT
+-------------------------------------
+Classification: DEVELOPMENT NEARLY COMPLETE — SPECIFIC RELEASE BLOCKERS REMAIN
+
+Verified engineering baseline:
+- Backend 453/453 tests pass
+- Frontend 101/101 unit tests + 61-page production build
+- AI 605 offline tests pass + 3 live smoke tests
+- PostgreSQL 15.17 staging gate: 23/23 migrations, 0 failed
+- Playwright browser suite: 52/52 passed
+- Staging gate: PASSED end-to-end prod artifact path
+- Backup/restore drill: PASSED into isolated DB
+
+Material release blockers requiring resolution for real-school pilot:
+1. Africa's Talking SMS: no live credentials; provider code defects fixed
+2. Cloudflare R2: no credentials; testable behaviour implemented
+3. AI usage/cost observability: platform-admin APIs implemented; live-provider
+   token/cost dashboard absent (Langfuse not configured)
+4. SMTP: no credentials; password reset cannot deliver real email
+5. Daraja/M-Pesa: no sandbox credentials; no transaction evidence
+6. Target PostgreSQL 16+: not re-tested today (15.17 gate passed)
+7. Docker/runtime: daemon unavailable; builds verified outside Docker
+8. Data export/legal review: absent; Kenya DPA/DPIA not completed
+9. Guardian self-registration: absent; school-provisioned only
+10. Accessibility audit: not performed
+
+What is safe now: controlled internal verification with synthetic data on the
+local/staging path, using the committed evidence; no real learner data, no real
+payments, no live SMS/email; repository uncommitted — no deployment, push, tag,
+or real financial transaction performed.
+
+Final objective: close development and leave Elekeza ready for controlled
+real-world school pilot preparation with synthetic data, pending resolution of
+external integration requirements listed above.
+
+============================================================
+REPORT END
+============================================================

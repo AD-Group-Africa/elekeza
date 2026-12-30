@@ -41,6 +41,7 @@ class PasswordResetLifecycleTest {
     @Autowired lateinit var mockMvc: MockMvc
     @Autowired lateinit var mockEmailProvider: MockEmailProvider
     @Autowired lateinit var userRepo: UserRepository
+    @Autowired lateinit var refreshTokenRepository: RefreshTokenRepository
     @Autowired lateinit var passwordEncoder: org.springframework.security.crypto.password.PasswordEncoder
 
     private fun post(path: String, json: String): HttpOutcome =
@@ -138,6 +139,21 @@ class PasswordResetLifecycleTest {
         // The token is still consumable after failed validation attempts.
         assertThat(post("/api/auth/reset-password", """{"token":"$token","newPassword":"goodpassword22"}""").status)
             .isEqualTo(200)
+    }
+
+    @Test
+    fun `successful reset revokes existing refresh sessions`() {
+        val email = "reset-revoke-${System.nanoTime()}@example.com"
+        val user = createSeedUser(email)
+        val login = post("/api/auth/login", """{"email":"$email","password":"oldpassword1"}""")
+        assertThat(login.status).isEqualTo(200)
+        assertThat(refreshTokenRepository.countByUser(user)).isEqualTo(1)
+
+        post("/api/auth/forgot-password", """{"email":"$email"}""")
+        val token = extractResetToken(email)
+        val reset = post("/api/auth/reset-password", """{"token":"$token","newPassword":"newpassword99"}""")
+        assertThat(reset.status).isEqualTo(200)
+        assertThat(refreshTokenRepository.countByUser(user)).isZero()
     }
 
     @Test

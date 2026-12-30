@@ -81,7 +81,7 @@ export interface GuardianLink {
 export interface SchoolLearner {
   id: number;
   name: string;
-  grade?: string;
+  gradeLevel?: string | null;
 }
 
 export interface AuditEntry {
@@ -117,6 +117,127 @@ export interface WaitlistEntry {
   school: string | null;
   createdAt: string;
 }
+
+export interface PlatformInstitution {
+  id: number;
+  name: string;
+  type?: string;
+  county?: string | null;
+  subCounty?: string | null;
+  contactEmail?: string | null;
+  status: 'APPROVED' | 'PENDING_APPROVAL' | 'SUSPENDED' | string;
+  suspendedReason?: string | null;
+  createdAt?: string;
+  userCount?: number;
+  learnerCount?: number;
+  staffCount?: number;
+}
+
+export interface PlatformUser {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+  institutionId: number | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface AiUsageSummary {
+  totals: {
+    totalRequests: number;
+    successful: number;
+    failed: number;
+    timeouts: number;
+    rateLimits: number;
+    providerErrors: number;
+    upstreamUnavailable: number;
+    quotaExceeded: number;
+    fallbackResponses: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    totalTokens: number | null;
+    usageReportedRequests: number;
+    usageUnreportedRequests: number;
+    avgLatencyMs: number | null;
+    p95LatencyMs: number | null;
+    estimatedCostUsd: number | null;
+    costsEstimated: boolean;
+    pricingConfigured: boolean;
+    unpricedRequests: number;
+  };
+  byProvider: Array<{ provider: string; requests: number; successful: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
+  byModel: Array<{ provider: string; model: string; requests: number; successful: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
+  byModule: Array<{ module: string; requests: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
+  bySchool: Array<{ institutionId: number | null; requests: number; successful: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; unpricedRequests: number; avgLatencyMs: number | null }>;
+  byUser: Array<{ userId: number | null; requests: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null }>;
+  overTime: Array<{ date: string; requests: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
+  unusualConsumption: Array<{ institutionId?: number | null; userId?: number | null; metric: string; today: number; baselineAverage?: number; reason: string }>;
+  quotas: Array<{ institutionId: number | null; dailyRequestLimit: number | null; monthlyTokenLimit: number | null; updatedAt: string }>;
+}
+
+export interface DeliveryRow {
+  id: number;
+  channel: 'SMS' | 'EMAIL';
+  institutionId: number | null;
+  userId: number | null;
+  recipientMasked: string;
+  preview: string;
+  provider: string;
+  status: string;
+  attempts: number;
+  maxAttempts?: number;
+  errorCategory: string | null;
+  lastError: string | null;
+  providerMessageId?: string | null;
+  nextAttemptAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IntegrationHealth {
+  name: string;
+  selector: string;
+  configured: boolean;
+  status: string;
+  notes: string;
+}
+
+export interface BackupStatus {
+  configuredDirectory: string;
+  status: string;
+  latestBackupAt: string | null;
+  retentionNote: string;
+  backups: Array<{ fileName: string; sizeBytes: number; modifiedAt: string; ageHours: number; checksumFilePresent: boolean; checksumVerified: boolean | null }>;
+}
+
+export interface ReconciliationEvent {
+  id: number;
+  reason: string;
+  checkoutRequestId: string | null;
+  amount: number | null;
+  accountReference: string | null;
+  detail: string | null;
+  status: string;
+  resolutionNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface FailedPayment {
+  id: number;
+  checkoutRequestId: string | null;
+  phoneMasked: string;
+  amount: number;
+  reference: string;
+  status: string;
+  resultDesc: string | null;
+  mpesaReceiptNumber: string | null;
+  verificationAttempts: number;
+  createdAt: string;
+}
+
+const platformBase = '/admin/platform';
 
 const staffBase = (institutionId: number) => `/institutions/${institutionId}/staff`;
 const linksBase = (institutionId: number, learnerId: number | string) =>
@@ -170,6 +291,47 @@ export const adminApi = {
       .then((r) => r.data),
   /** Public: creates an institution and its first SCHOOL_ADMIN. */
   registerSchool: (payload: SchoolRegistration) => apiClient.post('/institutions/register', payload),
+  // platform admin operations
+  platformInstitutions: () => apiClient.get<PlatformInstitution[]>(`${platformBase}/institutions`).then((r) => r.data ?? []),
+  approveInstitution: (id: number) => apiClient.post(`${platformBase}/institutions/${id}/approve`),
+  suspendInstitution: (id: number, reason: string) =>
+    apiClient.post(`${platformBase}/institutions/${id}/suspend`, null, { params: { reason } }),
+  reactivateInstitution: (id: number) => apiClient.post(`${platformBase}/institutions/${id}/reactivate`),
+  platformUsers: (params: { q?: string; role?: string; active?: boolean; page?: number; size?: number }) =>
+    apiClient
+      .get<{ content: PlatformUser[]; total: number; page: number; size: number }>(`${platformBase}/users`, { params })
+      .then((r) => r.data),
+  setUserActive: (id: number, active: boolean) =>
+    apiClient.patch(`${platformBase}/users/${id}/active`, null, { params: { active } }),
+  revokeUserSessions: (id: number) => apiClient.post(`${platformBase}/users/${id}/revoke-sessions`),
+  reconciliation: (status?: string) =>
+    apiClient
+      .get<ReconciliationEvent[]>(`${platformBase}/payments/reconciliation`, { params: { status: status || undefined } })
+      .then((r) => r.data ?? []),
+  resolveReconciliation: (id: number, status: string, note?: string) =>
+    apiClient.post(`${platformBase}/payments/reconciliation/${id}/resolve`, { status, note }),
+  failedPayments: (status?: string) =>
+    apiClient
+      .get<FailedPayment[]>(`${platformBase}/payments/transactions`, { params: { status: status || undefined } })
+      .then((r) => r.data ?? []),
+  deliveries: (channel: string, status?: string) =>
+    apiClient
+      .get<DeliveryRow[]>(`${platformBase}/deliveries`, { params: { channel, status: status || undefined } })
+      .then((r) => r.data ?? []),
+  retrySmsDelivery: (id: number) => apiClient.post<DeliveryRow>(`${platformBase}/deliveries/sms/${id}/retry`).then((r) => r.data),
+  integrations: () => apiClient.get<IntegrationHealth[]>(`${platformBase}/integrations`).then((r) => r.data ?? []),
+  backupStatus: () => apiClient.get<BackupStatus>(`${platformBase}/system/backups`).then((r) => r.data),
+  storageOrphans: (dryRun: boolean) =>
+    apiClient
+      .get<{ dryRun: boolean; scanned: number; referenced: number; deleted: number; orphans: Array<{ key: string; size: number; lastModified: string | null }> }>(
+        `${platformBase}/storage/orphans`,
+        { params: { dryRun } },
+      )
+      .then((r) => r.data),
+  aiUsage: (params: { from?: string; to?: string; institutionId?: number; provider?: string; model?: string; module?: string }) =>
+    apiClient.get<AiUsageSummary>('/admin/ai-usage', { params }).then((r) => r.data),
+  setAiQuota: (institutionId: number | 'global', body: { dailyRequestLimit?: number | null; monthlyTokenLimit?: number | null }) =>
+    apiClient.put(`/admin/ai-usage/quotas/${institutionId}`, body),
 };
 
 export const adminKeys = {
@@ -185,4 +347,12 @@ export const adminKeys = {
   flags: ['admin', 'flags'] as const,
   health: ['admin', 'health'] as const,
   waitlist: ['admin', 'waitlist'] as const,
+  platformInstitutions: ['admin', 'platform', 'institutions'] as const,
+  platformUsers: (q: string, role: string) => ['admin', 'platform', 'users', q, role] as const,
+  aiUsage: (filters: { from?: string; to?: string; institutionId?: number; provider?: string; model?: string }) =>
+    ['admin', 'ai-usage', filters] as const,
+  reconciliation: (status: string) => ['admin', 'reconciliation', status] as const,
+  deliveries: (channel: string, status: string) => ['admin', 'deliveries', channel, status] as const,
+  integrations: ['admin', 'integrations'] as const,
+  backups: ['admin', 'backups'] as const,
 };

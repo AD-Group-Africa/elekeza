@@ -328,8 +328,8 @@ class TutorServiceTest {
 
     @Test
     fun `status endpoint exposes honest provider state`() {
-        // With ai.client.type=mock, AiClient bean EXISTS but provider honesty
-        // is per-response; the status flag reflects that a client is wired.
-        assertThat(tutorService.providerConfigured).isTrue()
+        // A mock AiClient bean exists in dev, but it is NOT a live provider.
+        // The status flag and response source must both stay deterministic.
+        assertThat(tutorService.providerConfigured).isFalse()
     }
 }

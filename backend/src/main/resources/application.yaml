@@ -1,3 +1,7 @@
+server:
+  # Render injects PORT; honour it instead of silently binding 8080.
+  port: ${PORT:8080}
+
 spring:
   application:
     name: elekeza-backend
@@ -58,7 +62,15 @@ jwt:
 ai:
   base-url: ${AI_SERVICE_URL:http://ai-service:8000}
   internal-secret: ${AI_INTERNAL_SECRET}
-  timeout-seconds: 60
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
+  # Optional fallback attribution used when AI service does not send response headers.
+  provider-name: ${AI_PROVIDER:}
+  model-name: ${AI_MODEL:}
+  # Configurable pricing JSON; when empty, estimated cost is null (never invented).
+  pricing-json: ${AI_PRICING_JSON:}
+  usage:
+    quota:
+      enabled: ${AI_USAGE_QUOTA_ENABLED:true}
   client:
     type: ${AI_CLIENT_TYPE:real}
 
@@ -68,15 +80,26 @@ ai:
 # STORAGE_PROVIDER=cloudflare_r2) once real credentials exist.
 sms:
   provider: ${SMS_PROVIDER:mock}
+  retry:
+    max-attempts: ${SMS_RETRY_MAX_ATTEMPTS:4}
+    base-backoff-seconds: ${SMS_RETRY_BASE_BACKOFF_SECONDS:30}
+    sweep-ms: ${SMS_RETRY_SWEEP_MS:60000}
 email:
   provider: ${EMAIL_PROVIDER:mock}
 storage:
-  provider: ${STORAGE_PROVIDER:mock}
+  provider: ${STORAGE_PROVIDER:local}
 
 # Credentials for the real providers — read from the environment only.
 africa_talking:
   api_key: ${AFRICA_TALKING_API_KEY:}
+  username: ${AFRICA_TALKING_USERNAME:}
   sender_id: ${AFRICA_TALKING_SENDER_ID:Elekeza}
+  base_url: ${AFRICA_TALKING_BASE_URL:https://api.africastalking.com/version1/messaging}
+  connect_timeout_ms: ${AFRICA_TALKING_CONNECT_TIMEOUT_MS:5000}
+  read_timeout_ms: ${AFRICA_TALKING_READ_TIMEOUT_MS:10000}
+  dlr_secret: ${AFRICA_TALKING_DLR_SECRET:}
+  allow-live-in-dev: ${AFRICA_TALKING_ALLOW_LIVE_IN_DEV:false}
+
 
 cloudflare:
   r2:
@@ -93,6 +116,12 @@ app:
   frontend-url: ${FRONTEND_URL}
   upload-dir: ${UPLOAD_DIR:uploads}
   max-upload-bytes: ${MAX_UPLOAD_BYTES:10485760}
+  backup-dir: ${BACKUP_DIR:backups/db}
+  institution:
+    # When true (production default), new school registrations are created
+    # PENDING_APPROVAL and their school admin cannot sign in until a platform
+    # ADMIN approves the school.
+    approval-required: ${INSTITUTION_APPROVAL_REQUIRED:false}
   secure-cookies: ${SECURE_COOKIES:true}
   security:
     # Emit Strict-Transport-Security. Leave FALSE until the host is a verified

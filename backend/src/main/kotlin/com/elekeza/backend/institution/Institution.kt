@@ -21,6 +21,15 @@ data class Institution(
     val contactEmail: String? = null,
     val contactPhone: String? = null,
     val isActive: Boolean = true,
+    /** PENDING_APPROVAL | APPROVED | SUSPENDED — platform-admin school lifecycle. */
+    @Column(length = 30, nullable = false)
+    var status: String = "APPROVED",
+    @Column(name = "suspended_reason", length = 255)
+    var suspendedReason: String? = null,
+    @Column(name = "approved_at")
+    var approvedAt: Instant? = null,
+    @Column(name = "approved_by")
+    var approvedBy: Long? = null,
     val createdAt: Instant = Instant.now(),
     val updatedAt: Instant = Instant.now()
 )

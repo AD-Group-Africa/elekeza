@@ -1,6 +1,12 @@
 node_modules
 .next
+.next-e2e
 test-results
 playwright-report
 coverage
 *.log
+# Never copy local environment files into an image build: Next.js loads
+# .env.local during `next build`, which would bake a localhost API URL in.
+.env
+.env.*
+android

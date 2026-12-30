@@ -81,7 +81,7 @@ services:
         value: cloudflare_r2
       - key: MPESA_ENVIRONMENT
         value: sandbox
-      - key: MPESA_MODE
+      - key: FEES_MPESA_MODE
         value: live
       # Optional providers â€” supply only when the integration is being activated
       - key: AFRICA_TALKING_API_KEY

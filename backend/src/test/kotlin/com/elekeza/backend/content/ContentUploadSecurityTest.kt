@@ -65,10 +65,12 @@ class ContentUploadSecurityTest : ApiTestSupport() {
         val storageName = outcome.body!!["storageName"].asText()
         val lessonId = outcome.body!!["lessonId"].asLong()
 
-        // The stored name is a flat single filename (UUID prefix + sanitized):
-        // no path separators survive, so it cannot escape the uploads dir.
-        assertThat(storageName).doesNotContain("/", "\\")
-        // UUID prefix (36 chars + dash) then the flattened original tail.
+        // The stored key is tenant-scoped (institutions/<id>/content/<uuid>-name)
+        // with no traversal segments, so it cannot escape the uploads dir.
+        assertThat(storageName.split("/")).noneMatch { it == ".." || it == "." }
+        assertThat(storageName).doesNotContain("\\")
+        assertThat(storageName).startsWith("institutions/")
+        // UUID prefix then the flattened original tail.
         assertThat(storageName.length).isGreaterThan(40)
         assertThat(storageName.endsWith("pwned.txt")).isTrue()
 

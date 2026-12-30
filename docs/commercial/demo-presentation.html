@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elekeza — School Demonstration</title>
+<style>
+  :root { --ink:#f7f3ec; --paper:#14201d; --accent:#e0b64a; --muted:#9fb3ad; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:20px/1.55 Georgia, serif; }
+  .deck { max-width:980px; margin:0 auto; padding:40px 28px 80px; }
+  section { display:none; min-height:70vh; padding-top:40px; }
+  section.on { display:block; }
+  .kicker { color:var(--accent); font-size:13px; letter-spacing:.14em; text-transform:uppercase; margin:0 0 14px; }
+  h1 { font-size:46px; line-height:1.1; margin:0 0 18px; letter-spacing:-0.01em; }
+  h2 { font-size:22px; font-weight:normal; color:var(--muted); margin:0 0 28px; }
+  ul { padding-left:22px; } li { margin:0 0 10px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+  .card { border:1px solid #2c3b37; padding:18px 20px; }
+  .card b { color:var(--accent); display:block; font-size:14px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
+  .small { color:var(--muted); font-size:15px; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:#0e1715; border-top:1px solid #2c3b37;
+           padding:10px 28px; display:flex; justify-content:space-between; font-size:14px; color:var(--muted); }
+  button { font:inherit; font-size:14px; padding:6px 14px; background:transparent; color:var(--ink);
+           border:1px solid #3d4f4a; cursor:pointer; }
+  button:disabled { opacity:.35; cursor:default; }
+  @media print { section { display:block !important; page-break-after:always; min-height:auto; }
+                 footer, .nav { display:none; } body { background:#fff; color:#111; } }
+  @media (max-width:700px) { h1 { font-size:32px; } .two { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="deck">
+  <section class="on">
+    <p class="kicker">Elekeza · AD Group</p>
+    <h1>Every learner gets the same lesson,<br>at the level they can read.</h1>
+    <h2>Inclusive learning infrastructure for Kenyan schools.</h2>
+    <p class="small">A 30-minute demonstration for principals and academic heads. Press → to move.</p>
+  </section>
+
+  <section>
+    <p class="kicker">The problem</p>
+    <h1>One lesson. Forty learners. Six reading levels.</h1>
+    <ul>
+      <li>A teacher cannot rewrite every text six times.</li>
+      <li>A learner who cannot read the set text falls behind silently.</li>
+      <li>The guardian finds out at the end of term, if at all.</li>
+      <li>The principal has attendance data but no progress data.</li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="kicker">What Elekeza does</p>
+    <h1>Same curriculum. Adapted presentation.</h1>
+    <div class="two">
+      <div class="card"><b>Learner</b>Clearer text, read-aloud, key terms, step-by-step explanations, progress they can see.</div>
+      <div class="card"><b>Teacher</b>Class list, attendance in three clicks, auto-marked quizzes, who is stuck.</div>
+      <div class="card"><b>Guardian</b>Progress on a phone, teacher messages, in the language they prefer.</div>
+      <div class="card"><b>School</b>Attendance, results and fee balances in one place, with reports.</div>
+    </div>
+  </section>
+
+  <section>
+    <p class="kicker">Demonstration</p>
+    <h1>Four screens, one lesson.</h1>
+    <ul>
+      <li>Learner opens the lesson and switches reading level.</li>
+      <li>Quiz is marked on the server; the answer key never reaches the browser.</li>
+      <li>Guardian sees the result the same day and replies to the teacher.</li>
+      <li>Teacher sees the class and the one learner who needs help.</li>
+    </ul>
+    <p class="small">Use the school's own subject for the demo. Never a demo school.</p>
+  </section>
+
+  <section>
+    <p class="kicker">Fit for Kenya</p>
+    <h1>Built for a phone and a weak connection.</h1>
+    <ul>
+      <li>Responsive web app; installs to the home screen.</li>
+      <li>Lessons already read stay available offline.</li>
+      <li>Works on low-cost Android browsers.</li>
+      <li>No native app required in 2027.</li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="kicker">Commercials</p>
+    <h1>Less than a textbook set per class, per year.</h1>
+    <div class="two">
+      <div class="card"><b>Essential</b>KSh 5,000 / month · up to 150 learners</div>
+      <div class="card"><b>Growth</b>KSh 10,000 / month · up to 400 learners, AI included</div>
+      <div class="card"><b>Institutional</b>KSh 20,000 / month · unlimited, multi-campus</div>
+      <div class="card"><b>Pilot</b>KSh 5,000 for 30 days, credited if you continue</div>
+    </div>
+    <p class="small">Onboarding KSh 10,000–20,000: data import, two training sessions, first-week support.</p>
+  </section>
+
+  <section>
+    <p class="kicker">What we will not claim</p>
+    <h1>Honesty is part of the product.</h1>
+    <ul>
+      <li>We are not KICD-approved content. We host and adapt the school's material.</li>
+      <li>We do not diagnose or label a learner.</li>
+      <li>Live M-Pesa collection is being completed; fees can be recorded now.</li>
+      <li>Any feature not shown today is not being sold today.</li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="kicker">Next step</p>
+    <h1>A 30-day pilot with one class.</h1>
+    <ul>
+      <li>One class, one subject, agreed success measures.</li>
+      <li>Data import and two training sessions included.</li>
+      <li>Guardian consent and DPA signed before any learner data.</li>
+      <li>Review on day 30. Continue or stop, with no penalty.</li>
+    </ul>
+    <p class="small">Contact: [NAME] · [PHONE] · [EMAIL]</p>
+  </section>
+</div>
+
+<footer>
+  <span id="count">1 / 8</span>
+  <span class="nav">
+    <button id="prev" aria-label="Previous slide">← Previous</button>
+    <button id="next" aria-label="Next slide">Next →</button>
+  </span>
+</footer>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll("section"));
+  var i = 0;
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, k) { s.classList.toggle("on", k === i); });
+    document.getElementById("count").textContent = (i + 1) + " / " + slides.length;
+    document.getElementById("prev").disabled = i === 0;
+    document.getElementById("next").disabled = i === slides.length - 1;
+  }
+  document.getElementById("prev").addEventListener("click", function () { show(i - 1); });
+  document.getElementById("next").addEventListener("click", function () { show(i + 1); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); show(i + 1); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(i - 1); }
+  });
+  show(0);
+})();
+</script>
+</body>
+</html>

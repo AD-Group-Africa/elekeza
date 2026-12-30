@@ -36,7 +36,7 @@ server:
 ai:
   base-url: ${AI_SERVICE_URL:https://elekeza-ai.onrender.com}
   internal-secret: ${AI_INTERNAL_SECRET}
-  timeout-seconds: 120
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:120}
   client:
     type: ${AI_CLIENT_TYPE:real}
 
@@ -45,6 +45,14 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
   frontend-url: ${FRONTEND_URL}
   secure-cookies: ${SECURE_COOKIES:true}
+  institution:
+    # New school registrations wait for platform-admin approval before their
+    # school admin can sign in.
+    approval-required: ${INSTITUTION_APPROVAL_REQUIRED:true}
+  # Emit Strict-Transport-Security. Only enable on a host confirmed to serve
+  # HTTPS: browsers honour the header for a year and then refuse plain HTTP.
+  security:
+    hsts-enabled: ${HSTS_ENABLED:true}
 
 jwt:
   secret: ${JWT_SECRET}
@@ -61,6 +69,13 @@ mpesa:
 
 # === Launch hardening (2026-12-02) ===
 # Mocks are NOT permitted on the launch host.
+#
+# NOTE: these keys must each appear exactly once in this document. A duplicate
+# top-level key (there was a second `app:` block here) makes SnakeYAML throw
+# DuplicateKeyException, and the application cannot boot on the prod profile at
+# all. `security.hsts-enabled` therefore lives inside the single `app:` mapping
+# above. Verify with: python artifacts/audit-2026-12/check_duplicate_yaml_keys.py
+# backend/src/main/resources/*.yaml
 sms:
   provider: ${SMS_PROVIDER:africa_talking}
 email:
@@ -69,8 +84,4 @@ storage:
   provider: ${STORAGE_PROVIDER:cloudflare_r2}
 
 fees:
-  mpesa-mode: ${MPESA_MODE:live}
-
-app:
-  security:
-    hsts-enabled: ${HSTS_ENABLED:true}
+  mpesa-mode: ${FEES_MPESA_MODE:live}

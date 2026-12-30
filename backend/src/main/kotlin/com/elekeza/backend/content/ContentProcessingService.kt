@@ -1,5 +1,7 @@
 package com.elekeza.backend.content
 
+import com.elekeza.backend.aiusage.AiUsageContext
+import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.common.ai.AiClient
 import com.elekeza.backend.common.ai.GenerateQuizRequest
 import com.elekeza.backend.common.ai.LearnerContext
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class ContentProcessingService(
     private val contentRepository: ContentRepository,
+    private val userRepository: UserRepository,
     private val aiClient: AiClient,
     private val objectMapper: ObjectMapper,
     @Value("\${ai.client.type:mock}") private val aiClientType: String
@@ -57,16 +60,19 @@ class ContentProcessingService(
 
         return runCatching {
             val context = LearnerContext.fromSneType(content.userId, sneType)
-            val lesson = aiClient.simplifyText(SimplifyTextRequest(learnerContext = context, rawText = raw))
-            val lessonMap = objectMapper.convertValue(lesson, object : TypeReference<Map<String, Any>>() {})
-            val quiz = aiClient.generateQuiz(
-                GenerateQuizRequest(
-                    learnerContext = context,
-                    lessonJson = lessonMap,
-                    numQuestions = 5
+            val institutionId = userRepository.findById(content.userId).orElse(null)?.institutionId
+            AiUsageContext.with("CONTENT_ADAPTATION", content.userId, institutionId) {
+                val lesson = aiClient.simplifyText(SimplifyTextRequest(learnerContext = context, rawText = raw))
+                val lessonMap = objectMapper.convertValue(lesson, object : TypeReference<Map<String, Any>>() {})
+                val quiz = aiClient.generateQuiz(
+                    GenerateQuizRequest(
+                        learnerContext = context,
+                        lessonJson = lessonMap,
+                        numQuestions = 5
+                    )
                 )
-            )
-            persist(content, raw, lesson, quiz)
+                persist(content, raw, lesson, quiz)
+            }
         }.getOrElse { e ->
             log.warn("AI adaptation failed for content {}: {}", content.id, e.message)
             contentRepository.save(content.withSimplified(null, newStatus = ContentStatus.READY))

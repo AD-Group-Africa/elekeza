@@ -1,15 +1,28 @@
 package com.elekeza.backend.common
 
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Service
+import java.util.concurrent.CopyOnWriteArrayList
 
 @Service
 @ConditionalOnProperty(name = ["email.provider"], havingValue = "mock", matchIfMissing = false)
 class MockEmailProvider : EmailProvider {
 
     private val log = LoggerFactory.getLogger(javaClass)
-    private val sentEmails = mutableListOf<MockEmailRecord>()
+    private val sentEmails = CopyOnWriteArrayList<MockEmailRecord>()
+
+    @Autowired(required = false)
+    private var emailDeliveryRepository: EmailDeliveryRepository? = null
+
+    private fun safe(address: String): String {
+        val at = address.indexOf('@')
+        if (at <= 0) return "<invalid>"
+        val local = address.take(at)
+        val shown = if (local.length <= 3) "*".repeat(local.length) else local.take(2) + "***"
+        return "$shown${address.substring(at)}"
+    }
 
     data class MockEmailRecord(
         val to: String,
@@ -20,7 +33,18 @@ class MockEmailProvider : EmailProvider {
 
     override fun send(to: String, subject: String, body: String): Boolean {
         sentEmails.add(MockEmailRecord(to = to, subject = subject, body = body))
-        log.info("MOCK: Email sent to $to with subject '$subject'")
+        runCatching {
+            emailDeliveryRepository?.save(
+                EmailDelivery(
+                    recipientMasked = safe(to),
+                    subject = subject.take(255),
+                    provider = "mock",
+                    status = "SENT",
+                )
+            )
+        }
+        // Mask the recipient in logs (same PII rule as the live provider).
+        log.info("MOCK: Email recorded recipient={} subject='{}'", safe(to), subject)
         return true
     }
 

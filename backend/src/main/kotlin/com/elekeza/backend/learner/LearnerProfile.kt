@@ -21,6 +21,15 @@ data class LearnerProfile(
     @Column(name = "sne_type", length = 50)
     val sneType: SneType? = null,
 
+    /**
+     * Curriculum grade recorded at school import time ("Grade 4", "PP1").
+     * Nullable: learners registered before V22 and self-registered learners
+     * have no grade until a school supplies one. Kept on the profile because
+     * the roster reads profile fields, and the users table has no grade.
+     */
+    @Column(name = "grade_level", length = 20)
+    val gradeLevel: String? = null,
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     val preferences: Map<String, Any> = emptyMap(),

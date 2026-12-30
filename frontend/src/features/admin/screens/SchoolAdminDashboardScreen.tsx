@@ -25,7 +25,7 @@ export default function SchoolAdminDashboardScreen() {
   const byGrade = useMemo(() => {
     const groups: Record<string, SchoolLearner[]> = {};
     (learners.data ?? []).forEach((s) => {
-      (groups[s.grade || 'Unassigned'] ??= []).push(s);
+      (groups[s.gradeLevel || 'Unassigned'] ??= []).push(s);
     });
     return groups;
   }, [learners.data]);

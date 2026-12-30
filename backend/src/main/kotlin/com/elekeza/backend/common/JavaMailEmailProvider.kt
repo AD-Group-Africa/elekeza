@@ -2,6 +2,7 @@ package com.elekeza.backend.common
 
 import jakarta.mail.internet.MimeMessage
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.mail.MailException
@@ -20,12 +21,30 @@ class JavaMailEmailProvider(
 
     private val log = LoggerFactory.getLogger(javaClass)
 
+    @Autowired(required = false)
+    private var emailDeliveryRepository: EmailDeliveryRepository? = null
+
+    private fun recordDelivery(to: String, subject: String, status: String, error: String? = null) {
+        runCatching {
+            emailDeliveryRepository?.save(
+                EmailDelivery(
+                    recipientMasked = safe(to),
+                    subject = subject.take(255),
+                    provider = "javamail",
+                    status = status,
+                    errorMessage = error?.take(480),
+                )
+            )
+        }
+    }
+
     override fun send(to: String, subject: String, body: String): Boolean {
         // Fail honestly: an unsendable address must return false so callers
         // (e.g. AuthService.forgotPassword) can surface a 500 instead of
         // reporting success for mail that will never arrive.
         if (validate(to) != null) {
             log.warn("JavaMail: refusing to send to invalid address '{}'", safe(to))
+            recordDelivery(to, subject, "FAILED", "Invalid email address")
             return false
         }
         return try {
@@ -39,18 +58,21 @@ class JavaMailEmailProvider(
             helper.setSubject(subject)
             helper.setText(body, false)
             javaMailSender.send(message)
+            recordDelivery(to, subject, "SENT")
             log.info("JavaMail: email sent to={} subject='{}'", safe(to), subject)
             true
         } catch (e: MailException) {
             // Log exception type + trimmed message. Never log credentials: the
             // SMTP username/password live in configuration and are never part
             // of mail transport exceptions.
+            recordDelivery(to, subject, "FAILED", "${e.javaClass.simpleName}: ${e.message?.take(180) ?: ""}")
             log.error(
                 "JavaMail: send failed to={} subject='{}': {} ({})",
                 safe(to), subject, e.javaClass.simpleName, e.message?.take(200) ?: ""
             )
             false
         } catch (e: Exception) {
+            recordDelivery(to, subject, "FAILED", "${e.javaClass.simpleName}: ${e.message?.take(180) ?: ""}")
             log.error(
                 "JavaMail: unexpected send failure to={} subject='{}': {}",
                 safe(to), subject, e.javaClass.simpleName

@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.time.Instant
 
-interface UserRepository : JpaRepository<User, Long> {
+interface UserRepository : JpaRepository<User, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<User> {
     fun findByEmail(email: String): User?
     fun existsByEmail(email: String): Boolean
     fun findByInstitutionIdAndRole(institutionId: Long, role: UserRole): List<User>

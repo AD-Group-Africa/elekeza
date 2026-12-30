@@ -60,6 +60,10 @@ dependencies {
 	// Rate limiting (Bucket4j)
 	implementation("com.github.vladimir-bukhtoyarov:bucket4j-core:8.0.1")
 
+	// S3-compatible object storage (Cloudflare R2)
+	implementation("software.amazon.awssdk:s3:2.25.60")
+	implementation("software.amazon.awssdk:url-connection-client:2.25.60")
+
 	// Kotlin
 	implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")

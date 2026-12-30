@@ -127,13 +127,15 @@ class QuizController(
         }.ifBlank { selected }
         val adaptive = runCatching {
             val context = LearnerContext.fromSneType(user.id, learnerProfileRepo.findByUserId(user.id)?.sneType?.name)
-            aiClient.adaptiveResponse(AdaptiveResponseRequest(
-                learnerContext = context,
-                question = question.question,
-                selectedOption = selectedOptionText,
-                isCorrect = correct,
-                latencyMs = latencyMs
-            ))
+            com.elekeza.backend.aiusage.AiUsageContext.with("QUIZ_ADAPTIVE", user.id, user.institutionId) {
+                aiClient.adaptiveResponse(AdaptiveResponseRequest(
+                    learnerContext = context,
+                    question = question.question,
+                    selectedOption = selectedOptionText,
+                    isCorrect = correct,
+                    latencyMs = latencyMs
+                ))
+            }
         }.getOrNull()
 
         return buildMap {

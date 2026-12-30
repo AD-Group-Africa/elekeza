@@ -42,6 +42,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { isPublicPath } from '@/config/routes';
+import { BOTTOM_NAV_BY_ROLE } from '@/config/navigation';
+import { isRole } from '@/lib/roles';
 
 const OPEN_EVENT = 'elekeza:assist-open';
 
@@ -139,9 +141,25 @@ export default function ElekezaAssist({ collapsed = false }: { collapsed?: boole
   }
 
   // Desktop: sit at the left edge of the content column (right of the sidebar,
-  // whose width is 224px expanded / 64px collapsed). Mobile: viewport left with
-  // a 16px gutter, above the bottom nav.
+  // whose width is 224px expanded / 64px collapsed).
   const horizontal = `left-4 ${collapsed ? 'md:left-20' : 'md:left-60'}`;
+
+  // Phone widths: a 147px labelled pill floats over the reading column and
+  // hides body text. Roles whose bottom bar already carries a Help item
+  // (learners, guardians) get Assist from there instead, so the floating
+  // trigger is desktop-only for them. Other roles keep one 48px icon button
+  // (≥44px touch target, label still exposed to assistive technology).
+  const bottomNavItems = isRole(role) ? BOTTOM_NAV_BY_ROLE[role] : undefined;
+  const assistInBottomNav = bottomNavItems?.some((item) => item.action === 'assist') ?? false;
+  const triggerLayout = assistInBottomNav
+    ? `hidden md:flex ${horizontal}`
+    : `left-auto right-4 h-12 w-12 justify-center px-0 md:right-auto md:h-auto md:w-auto md:justify-start md:px-4 ${collapsed ? 'md:left-20' : 'md:left-60'}`;
+
+  // Safety buffer: the mobile bottom nav occupies ~56px from the viewport bottom.
+  // On desktop we add extra vertical padding so the pill never collides with
+  // bottom-of-page controls (form buttons, CTA elements). The expanded panel
+  // uses the same buffer so its dialog stays clear too.
+  const verticalBuffer = 'bottom-28 md:bottom-8';
 
   return (
     <>
@@ -154,10 +172,10 @@ export default function ElekezaAssist({ collapsed = false }: { collapsed?: boole
           onClick={() => setOpen(true)}
           aria-label="Elekeza Assist — open help"
           aria-expanded={false}
-          className={`fixed bottom-24 md:bottom-6 z-40 flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-3 text-[var(--accent-contrast)] shadow-lg transition motion-reduce:transition-none hover:bg-[var(--accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-primary)] ${horizontal}`}
+          className={`fixed ${verticalBuffer} md:bottom-6 z-40 flex items-center gap-2 rounded-full bg-[var(--accent)] py-3 text-[var(--accent-contrast)] shadow-lg transition motion-reduce:transition-none hover:bg-[var(--accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-primary)] ${triggerLayout}`}
         >
           <CircleHelp size={20} aria-hidden="true" />
-          <span className="text-sm font-semibold">Elekeza Assist</span>
+          <span className="hidden text-sm font-semibold md:inline">Elekeza Assist</span>
         </button>
       )}
 
@@ -169,7 +187,7 @@ export default function ElekezaAssist({ collapsed = false }: { collapsed?: boole
           role="dialog"
           aria-label="Elekeza Assist"
           onKeyDown={onKeyDown}
-          className={`fixed bottom-24 md:bottom-6 z-40 w-[calc(100%-2rem)] max-w-sm rounded-xl border border-[var(--border-strong)] bg-[var(--bg-primary)] p-4 shadow-2xl ${horizontal}`}
+          className={`fixed ${verticalBuffer} md:bottom-6 z-40 w-[calc(100%-2rem)] max-w-sm rounded-xl border border-[var(--border-strong)] bg-[var(--bg-primary)] p-4 shadow-2xl ${horizontal}`}
         >
           <div className="mb-2 flex items-center justify-between">
             <span className="text-sm font-bold text-[var(--text-primary)]">Elekeza Assist</span>

@@ -22,6 +22,7 @@ class AuthService(
     private val passwordEncoder: PasswordEncoder,
     private val emailProvider: EmailProvider,
     private val passwordResetTokenRepository: PasswordResetTokenRepository,
+    private val institutionRepository: com.elekeza.backend.institution.InstitutionRepository,
 ) {
     private val log = LoggerFactory.getLogger(AuthService::class.java)
 
@@ -71,6 +72,19 @@ class AuthService(
             // wrong password so account status is not revealed to strangers.
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password")
         }
+        // Platform-admin school lifecycle: pending/suspended schools cannot
+        // sign in with a school admin account until approved/reactivated.
+        val institutionId = user.institutionId
+        if (user.role == UserRole.SCHOOL_ADMIN && institutionId != null) {
+            institutionRepository.findById(institutionId).ifPresent { inst ->
+                if (inst.status == "SUSPENDED") {
+                    throw ResponseStatusException(HttpStatus.FORBIDDEN, "This school account is suspended. Contact the platform administrator.")
+                }
+                if (inst.status == "PENDING_APPROVAL") {
+                    throw ResponseStatusException(HttpStatus.FORBIDDEN, "This school account is pending platform approval.")
+                }
+            }
+        }
         return user
     }
 
@@ -101,10 +115,10 @@ class AuthService(
 
         val sent = emailProvider.sendPasswordReset(emailClean, "$frontendUrl/reset-password?token=$rawToken")
         if (!sent) {
-            throw ResponseStatusException(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "Password reset email could not be sent for the given address."
-            )
+            // Keep the HTTP response uniform for known and unknown addresses:
+            // throwing 500 only for registered emails would enumerate accounts.
+            // Operators diagnose delivery failure from this server-side log.
+            log.error("Password reset email delivery failed for user {} (provider failure)", user.id)
         }
     }
 
@@ -113,7 +127,7 @@ class AuthService(
      * mark the token consumed, and invalidate every outstanding token for the
      * user. (Refresh-token revocation happens in the controller.)
      */
-    fun resetPassword(token: String, newPassword: String) {
+    fun resetPassword(token: String, newPassword: String): User {
         if (newPassword.length < MIN_PASSWORD_LENGTH) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least $MIN_PASSWORD_LENGTH characters")
         }
@@ -141,6 +155,7 @@ class AuthService(
         // Invalidate any other outstanding reset tokens for this user.
         passwordResetTokenRepository.deleteByUserId(user.id)
         log.info("Password reset completed for user {}", user.id)
+        return user
     }
 
     private fun sha256(input: String): String {

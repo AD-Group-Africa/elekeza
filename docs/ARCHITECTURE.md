@@ -1,99 +1,140 @@
-# ELEKEZA — ARCHITECTURE
+# Elekeza — ARCHITECTURE
 
-> Canonical architecture reference. Verified against the running stack on branch
-> `integration/staging-reconciliation` (HEAD `b139b8e`).
-> Re-verified 2026-10-05: fresh-database boot applies Flyway V1–V16 (16/16 success) with
-> `ddl-auto=validate`; see [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+> **Authoritative architecture reference.** Maintained set: see the root [`README.md`](../README.md).
+> Verified against the running stack on branch `consolidation/2026-11-19` (HEAD `6247791`).
 
-## 1. Shape
+## 1. High-level system architecture
 
 **Modular monolith, one repository, package boundaries — no microservices.**
 
-```
-Browser / PWA (desktop, tablet, mobile; Capacitor shell optional)
-    │ HTTPS
-    ▼
-Next.js frontend (App Router, TypeScript, Tailwind, next-pwa, webpack builds)
-    │  same-origin /api/* proxy (next.config.ts rewrite; NEXT_PUBLIC_API_URL baked at build)
-    ▼
-Spring Boot 3.2 backend (Kotlin) — JWT httpOnly cookies, CSRF double-submit,
-    │                             RBAC via @PreAuthorize, server-side tenancy
-    ├──────────────▶ PostgreSQL 15/16 (Flyway V1–V16; ddl-auto=validate in prod)
-    ├──────────────▶ Providers: Email (mock|javamail), SMS (mock|africa_talking),
-    │                        Storage (mock|cloudflare_r2)  — @ConditionalOnProperty
-    └── X-Internal-Key ──▶ FastAPI ai-elewa ──▶ LLM provider (Groq|OpenAI|Anthropic|Google)
-```
-
-## 2. Ports and environments
-
-| Service | Local dev (this machine) | Docker compose | Notes |
-|---|---|---|---|
-| Frontend | :3100 (`next dev --webpack`) | :3000 (internal) / :80 via nginx | `NEXT_PUBLIC_API_URL` points at backend |
-| Backend | :8097 (prod profile via `backend/restart-local.sh`, pinned SERVER_PORT) | :9090 container / :8080 docker profile | prod profile defaults 8080 |
-| ai-elewa | :8001 (venv uvicorn) | :8000 internal | |
-| PostgreSQL | :5433 (`elekeza_chain_scratch`) | :5432 (`postgres:16-alpine`) | Flyway owns schema |
-| Redis | foreign :6379 untouchable | :6379 (REDIS_PASSWORD) | provisioned, currently unused by backend |
-| nginx | n/a | :80/:443 + TLS override | |
-
-## 3. Backend domains (package-per-domain)
-
-| Domain | Package | Responsibility |
-|---|---|---|
-| Identity & access | `auth` | register/login/refresh-rotation/logout, forgot/reset, CSRF, login rate limiting |
-| Institution | `institution` | school registration, CSV import (+guardian links, one-time credentials), staff management, classes |
-| Content | `content` | upload (text/file), AI simplification, lessons/sections/key terms, `ContentAccessGuard` |
-| Quiz | `quiz` | start (no answer key), server-side grading, complete, review, 409 duplicate attempts |
-| Learner | `learner` | LearnerProfile (JSONB preferences), progress dashboard, preferences API, gamification |
-| Personalization | `personalization` | sourced preferences, precedence resolution, deterministic `TextAdaptation`, `AdaptationSafety`, `SignalAccumulator`, adaptation cache |
-| Teacher | `teacher` | institution-scoped students, assignments, progress, learning-support summaries/guidance |
-| Guardian | `guardian` | wards (linked only), ward detail, learning-support plain-language summaries |
-| Notification | `notification` | in-app notifications (the messages store), email/SMS dispatch via providers |
-| Payments/finance | `payments`, `finance` | M-Pesa STK lifecycle (idempotent callback), fees/charges, allocations, revenue |
-| Support | `support` | support flags, interventions, `SignalCalculator` |
-| Analytics | `analytics` | role-scoped engagement/quiz analytics |
-| Accessibility | `accessibility` | AccessibilityProfile (server-side TTS etc.) |
-| Calendar | `calendar` | timetable/schedule |
-| Waitlist | `waitlist` | public landing sign-up |
-
-## 4. Request auth flow (verified)
-
-```
-login → elewa_access JWT (httpOnly, SameSite=Lax, Secure unless dev) + elewa_refresh (httpOnly, Strict)
-every request → JwtAuthFilter resolves cookie/header → validates → SecurityContext principal
-writes → CSRF double-submit (XSRF-TOKEN cookie → X-XSRF-TOKEN header; /api/auth/csrf mints)
-expire → POST /api/auth/refresh rotates opaque hashed refresh token; reuse of rotated token → 401
+```text
+Browser / PWA (desktop, tablet, phone)  ──HTTPS──►  Next.js frontend (App Router, PWA, Capacitor shell)
+        │                                        │  same-origin /api/* proxy (next.config.ts rewrite)
+        ▼                                        ▼
+   Next.js frontend (App Router, PWA, Capacitor shell)
+        │  HTTPS, JWT httpOnly cookies
+        ▼
+   Spring Boot 3.2 backend (Kotlin) — :8080 (Docker / prod profile)
+        │  SQL (Flyway V1–V23)
+        ▼
+   PostgreSQL 16
+        │  HTTP + X-Internal-Key
+        ▼
+   FastAPI ai-elewa (Python) — :8000 (Docker) / :8001 (local)
+        ▼
+   LLM provider (Groq | OpenAI | Anthropic | Google)
 ```
 
-CSRF exempt list (narrow, deliberate): login, register, refresh, csrf, forgot/reset,
-`/api/payments/callback` (server-to-server, self-validating + idempotent).
+```text
+Elekeza/  (single Git repo)
+├── backend/       Kotlin 1.9.23 · Spring Boot 3.2.4 · JDK 17 (Docker) / 21 (local) · Flyway V1–V23 · 42 controllers · 75 test classes
+├── ai-elewa/      Python · FastAPI · 4-stage pipeline · 4 endpoints · 4 LLM providers · 21 test modules
+├── frontend/      Next.js 16.4.6 (webpack) · React 19.2.3 · PWA · Capacitor 8.4.1 (Android shell) · 61 routes
+├── infrastructure/ nginx templates + TLS override
+├── scripts/       db-backup.sh · db-restore-drill.sh · staging-gate.sh
+├── docs/          The eight-file maintained documentation set
+└── .github/workflows/ci.yml   4 jobs: backend · frontend · e2e · ai-elewa
+```
 
-Live negative probes (2026-10-05): `GET /api/auth/me` with no credentials → **401**; with
-`Authorization: Bearer garbage` → **401**.
+**Deviation from the proposed `apps/` layout — documented, not accidental.** The mandate suggested
+`apps/{backend,ai-service,frontend}`; the repository keeps `backend/`, `ai-elewa/`, `frontend/` at the
+root because every deploy artefact references those paths (backend/Dockerfile, ai-elewa/Dockerfile,
+frontend/Dockerfile, render.yaml rootDir, frontend/netlify.toml, ci.yml working-directory,
+frontend/android/ Capacitor paths, scripts/*.sh). Moving them would rewrite every path in one shot and
+invalidate the Android build without adding runtime value before launch.
 
-## 5. Frontend structure
+Mapping: `apps/backend` → `backend/`, `apps/ai-service` → `ai-elewa/`, `apps/frontend` → `frontend/`.
+`shared/` does not exist because the three services share no compiled code — only wire contracts
+(HTTP + JSON), which is the correct boundary.
 
-Full guide: [frontend/docs/ARCHITECTURE.md](../frontend/docs/ARCHITECTURE.md).
+## 2. Frontend architecture
 
-- Feature-based: `src/app/` holds routing only (thin pages in the `(public)` and `(app)` route
-  groups); each domain lives in `src/features/<domain>/` with its `api.ts`, `screens/` and
-  `components/`. Shared UI kit in `src/components/ui/`; one HTTP client in `src/lib/api/`;
-  data loading via TanStack Query.
-- One app shell for every signed-in page: `AppShell` (session guard, skip link, `aria-current`,
-  logout `[aria-label="Logout"]`), menus defined in `src/config/navigation.ts`.
-- Learner primitives: `LearningCompanion`, `Celebration`, `LevelProgress` (`features/learner`),
+- **Framework:** Next.js 16 App Router, TypeScript, Tailwind CSS 3, `next-pwa`, webpack builds
+  (`next build --webpack`; Turbopack rejected a BOM in globals.css).
+- **Routing:** route groups `(app)` and `(public)`; thin pages hold routing only; domains live in
+  `src/features/<domain>/` with `api.ts`, `screens/`, `components/`. Shared UI kit in `src/components/ui/`;
+  one HTTP client in `src/lib/api/`; data loading via TanStack Query.
+- **Learner primitives:** `LearningCompanion`, `Celebration`, `LevelProgress` (`features/learner`),
   `useOfflineSync` (`features/quiz`), `useAccessibilitySettings` (`features/accessibility`).
-- Elekeza Assist ([ElekezaAssist.tsx](../frontend/src/components/layout/ElekezaAssist.tsx)) is
-  sidebar-width aware (`collapsed` prop; `left-4` + `md:left-20/md:left-60`) so it never intercepts
-  the sidebar Logout button; opaque token surface, Esc/focus-return, `elekeza:assist-open` event.
-- PWA: workbox service worker — app-shell precache; NetworkFirst for `/api/content/*`,
-  quiz starts, progress, notifications, `/api/learner/preferences` (7-day, 100-entry caches).
-- Two a11y preference surfaces (documented, deliberate): local `elekeza-settings` (instant, all
-  roles; one provider owns it and the theme) and server `/learner/preferences` + `/dashboard/settings`
-  mirror → `accessibility_profiles` (per-user persistence). See [ACCESSIBILITY.md](ACCESSIBILITY.md).
+- **Elekeza Assist:** floating assistant — sidebar-width aware via the `collapsed` prop, opaque token
+  surface, Esc/focus-return, `elekeza:assist-open` event, `role="dialog"` + focus trap when open, reduced
+  motion aware, ≥44px trigger, never auto-opens, never pretends to be human, geometry-safe (never
+  intercepts sidebar Logout or mobile bottom nav).
+- **PWA:** Workbox service worker — app-shell precache; NetworkFirst for `/api/content/*`, quiz starts,
+  progress, notifications, `/api/learner/preferences` (7-day, 100-entry caches).
+- **Two accessibility preference surfaces (documented, deliberate):** local `elekeza-settings`
+  (instant, all roles; one provider owns it and the theme) and server `/learner/preferences` +
+  `/dashboard/settings` mirror → `accessibility_profiles` (per-user persistence).
 
-## 6. The learning loop (single source of truth)
+## 3. Backend architecture
 
-```
+- **Framework:** Kotlin / Spring Boot 3.2.4. Java 17 (Docker) / 21 (local). Modular monolith with
+  package-per-domain under `com.elekeza.backend`.
+- **Auth:** JWT access (15 min) / refresh (7 days) in `elekeza_access` / `elekeza_refresh` HTTP-only
+  cookies; `Secure` flag controlled by `SECURE_COOKIES` (true in prod); access SameSite=Lax, refresh
+  Strict. Refresh tokens opaque, SHA-256 hashed in `refresh_tokens`, rotated on use; reuse of rotated /
+  revoked → 401.
+- **CSRF:** `CookieCsrfTokenRepository` (XSRF-TOKEN cookie + `X-XSRF-TOKEN` header); `/api/auth/csrf`
+  mints. Enforced on all mutating POSTs; narrow deliberate exempt list (login, register, refresh, csrf,
+  forgot/reset, `/api/payments/callback`).
+- **RBAC / tenancy:** server-side on every protected endpoint (`JwtAuthFilter` + `@PreAuthorize`);
+  five roles STUDENT, TEACHER, GUARDIAN, ADMIN, SCHOOL_ADMIN (SCHOOL_ADMIN ≠ ADMIN). Object-level
+  checks: `ContentAccessGuard` (content/quiz/adaptation), guardian ward-link checks, class-session
+  authorization, staff/student endpoints require `institutionId == caller.institutionId` (ADMIN exempt).
+- **Rate limiting:** Bucket4j, 5 attempts / 60 s per email+IP → 429 (in-process; single-instance fine for
+  pilot; Redis provisioned in compose but not yet consumed by backend code).
+
+## 4. AI service architecture
+
+- **Service:** Python / FastAPI (0.115), 4-stage pipeline: stage1 profile → stage2 simplify → stage3
+  verify → stage4 concepts; retry-with-correction; output schema-validated (`LessonJSON` / `QuizJSON`).
+- **Auth:** backend → AI via `X-Internal-Key` shared secret (`AI_INTERNAL_SECRET` ↔ `INTERNAL_SECRET`).
+  **Fail-closed:** an unset/empty `INTERNAL_SECRET` authenticates nothing (P0 fixed 2026-10-03; verified
+  live both directions — unset → 401 on every endpoint incl. `/docs`, valid key → passes). Backend
+  `ai.internal-secret` is fail-fast at boot; dev fallback removed outside dev profile.
+- **Providers:** Groq (default), OpenAI, Anthropic, Google. Deterministic mock provider available;
+  mock can never silently ship to prod (mock requires explicit `AI_CLIENT_TYPE=mock`).
+- **Safety:** `AdaptationSafety` rejects diagnostic phrasing, enforces key-term preservation + length
+  floor; invalid AI output never shown; no layer fakes success; personalization path sends neutral
+  learner context + content text only.
+
+## 5. Database and persistence
+
+- **PostgreSQL 16** in production; **H2 (MODE=PostgreSQL)** for dev/tests. **Flyway owns the schema**
+  (`ddl-auto: validate` in prod — Hibernate boot fails on drift, doubling as a full consistency check).
+- **Migrations:** V1–V23 (baseline → pilot completion → curriculum → devices/billing → demo-admin fix →
+  messaging sender → payment integrity → feature flags → deadline county scope → privacy
+  consent/erasure/retention → learner grade level → SMS/email delivery, AI usage records/quotas,
+  platform admin approval and payment reconciliation).
+- **Key relationships:** `users.institution_id` deliberate soft reference (no FK); `guardian_links
+  (guardianId, learnerId, relationship, is_active, expires_at, revoked_at)` — authorization uses
+  *currently active* links only; attendance uniqueness (class, session/day); finance balance derived as
+  `charges − allocations`; M-Pesa transactions idempotent on callback; password reset tokens hashed,
+  single-use, expiring; engagement events append-only, no PII.
+
+## 6. Authentication and service communication
+
+- Login → `elekeza_access` JWT (httpOnly, SameSite=Lax, Secure unless dev) + `elekeza_refresh`
+  (httpOnly, Strict) → every request → `JwtAuthFilter` → CSRF double-submit → expire →
+  `POST /api/auth/refresh` rotates opaque hashed refresh token; reuse → 401.
+
+## 7. Integrations
+
+| Integration | Status |
+|---|---|
+| PostgreSQL / Flyway | FUNCTIONAL (V1–V23 on PostgreSQL 15.17; fresh-DB gate verified 2026-12-19; PostgreSQL 16+ not re-verified) |
+| AI (ai-elewa → LLM) | CODE-READY / BLOCKED on real key; P0 fail-open FIXED + live-verified fail-closed; r3 ship authorization pending |
+| M-Pesa / Daraja | PARTIAL — mock gateway; live blocked on credentials; sandbox code path verified |
+| Email (JavaMail) | MOCK default; real blocked on credentials |
+| SMS (Africa's Talking) | MOCK default; real blocked on credentials |
+| Storage (Cloudflare R2) | MOCK default (local disk for pilot); real R2 code/unit tests exist; live verification blocked on credentials |
+| Redis | PROVISIONED, NOT CONSUMED by backend code |
+| Google OAuth | NOT IMPLEMENTED (dead surface removed) |
+| Observability (Sentry / Langfuse) | NOT CONFIGURED |
+
+## 8. Request and data flows (learner learning loop)
+
+```text
 learner login → learner home (one primary action)
 → lesson (content from /content/lessons/{id}; presentation adapted by preferences)
 → practice quiz (server-scored; offline answers queue in IndexedDB)
@@ -105,99 +146,53 @@ learner login → learner home (one primary action)
 
 Every pilot-report claim traces back to completed quiz attempts and lesson-progress rows.
 
-## 7. Deployment topology (docker)
+## 9. Deployment topology
 
 `docker-compose.yml`: postgres, redis, backend (docker profile), ai-service, frontend, nginx
-(80/443; `docker-compose.tls.yml` renders nginx template with `NGINX_DOMAIN` fail-fast `:?`,
-mounts certbot_data). `DEMO_SEED_ENABLED` defaults FALSE; `FEES_MPESA_MODE` defaults mock.
-Verified dry-run: 6/6 healthy, HTTPS 200, HTTP→HTTPS 301, migrations, users=0, demo login 401.
-Never exercised against a real host yet — external blocker.
+(80/443; `docker-compose.tls.yml` opt-in TLS override). `DEMO_SEED_ENABLED` defaults FALSE; `FEES_MPESA_MODE`
+defaults mock.
 
-## 8. Architectural decisions worth remembering
+- **Docker Compose (local):** 6 services, healthchecks, verified dry-run (6/6 healthy, HTTPS 200, HTTP→HTTPS
+  301, migrations, users=0 with seed gate off).
+- **Render + Netlify (hosted):** backend + AI on Render, frontend on Netlify; keep-alive cron mandatory on
+  starter tier (free/starter sleeps and the tutor appears broken on first request).
 
-- `users.institution_id` is a deliberate soft reference (no FK/@ManyToOne) — dev seed creates
-  institution-less teachers; isolation is enforced in the service layer and tested.
-- Legacy UUID `learners`/`guardians` tables coexist with `users(id)`-scoped modern domains — known
-  debt, documented in DOMAIN_MODEL.md.
-- Exams/marketplace/government/therapist are **Coming Soon placeholders with zero backend surface**.
-- Redis is wired in compose but unused by backend code; rate limiting is in-process (single-instance
-  fine for pilot).
+## 10. Scalability and resilience
 
----
+- Single shared database (shared schema, `institution_id` scoping) — deliberate for pilot scale.
+- In-process rate limiting (single-instance assumption) — fine for pilot; Redis backing before multi-
+  instance.
+- AI retries with correction; deterministic fallbacks everywhere; honest degradation (AI down → stores raw
+  text, returns `adapted: false` + honest error).
+- Offline PWA: app-shell precache; NetworkFirst for content/quiz/progress/notifications/preferences.
+- Known architectural debt: legacy UUID `learners`/`guardians` tables coexist with `users(id)`-scoped
+  modern domains; per-learner deletion workflow not implemented (documented must-have before scale).
 
-## 5. Consolidated architecture — verified 2026-11-19
+## 11. Architectural decisions and trade-offs
 
-> Appended during the pre-December audit. Sections 1–4 above were verified against
-> `integration/staging-reconciliation` @ `b139b8e`; this section describes the **actual
-> current topology** and supersedes them where they disagree.
+1. **Modular monolith, one repo, three deployables** — not microservices: fast to build, simple to
+   operate, deployable boundaries via Docker + internal HTTP. Revisit only with proven scale pressure.
+2. **`users.institution_id` soft reference** (no FK) — dev seed creates institution-less teachers;
+   isolation enforced in service layer and tested. Deliberate.
+3. **Shared database over service-per-bounded-context** — deliberate trade-off for pilot; documented.
+4. **Server-side tenancy (not filters)** — client-supplied IDs never trusted; tested via cross-tenant
+   IDOR matrices.
+5. **Deterministic adaptation engine + AI layer** — deterministic path is curriculum-preserving and
+   safe; AI path adds simplification; safety validation on both.
+6. **Fail-closed AI auth** — P0 fixed (2026-10-03); remaining work is the AI r3 release authorization.
 
-### 5.1 Shape (unchanged, and deliberately so)
+## 12. Architectural inconsistencies and target architecture
 
-Modular monolith + one repository + three independently deployable services:
+**Current inconsistencies:**
+- Two accessibility preference surfaces (local + server) — deliberate, documented; unification is
+  future work.
+- Legacy dual learner identity — known debt.
+- Redis provisioned but unused.
+- Port drift between docs (9090/8080/8085/8097/8000/8001) — operational documentation debt.
 
-```
-Elekeza/                       (single Git repo — AD-Group-Africa/elekeza)
-├── backend/                   Kotlin 1.9.23 · Spring Boot 3.2.4 · JDK 17 · Flyway V1–V21
-│                             40 controllers · 21 migrations · 397 tests
-├── ai-elewa/                  Python · FastAPI · 4 endpoints · 4 providers · 603 tests
-│                             endpoints/: simplify · quiz · process · tutor
-├── frontend/                  Next.js 16.3.3 (webpack) · React 19.2.3 · PWA · 61 routes
-│                             ├── src/app/(app|public)/...   route groups
-│                             └── android/                   Capacitor 8.4.1 WebView wrapper
-├── infrastructure/            nginx templates + TLS override (self-hosted path, unused on Render)
-├── scripts/                   db-backup.sh · db-restore-drill.sh · staging-gate.sh
-├── docs/                      architecture · integrations · deployment · testing
-└── .github/workflows/ci.yml   4 jobs: backend · frontend · e2e · ai-elewa
-```
-
-### 5.2 Deviation from the proposed `apps/` layout — documented, not accidental
-
-The mandate suggested `apps/{backend,ai-service,frontend}`. **This repository keeps
-`backend/`, `ai-elewa/`, `frontend/` at the root.** Reasons:
-
-1. Every deploy artefact references these paths: `backend/Dockerfile`, `ai-elewa/Dockerfile`,
-   `frontend/Dockerfile`, `render.yaml` (`rootDir`), `frontend/netlify.toml`,
-   `ci.yml` `working-directory`, `frontend/android/` Capacitor paths and `scripts/*.sh`.
-2. Moving them rewrites every path in one shot and would invalidate the Android build,
-   while adding **zero** runtime value before launch.
-3. The goal — one repo, three deployable services — is already satisfied by the current layout.
-
-The mapping is: `apps/backend` → `backend/`, `apps/ai-service` → `ai-elewa/`,
-`apps/frontend` → `frontend/`. `shared/` does not exist because the three services share
-no compiled code, only wire contracts (HTTP + JSON), which is the correct boundary.
-
-### 5.3 Runtime topology
-
-```
-Browser/PWA ─► Netlify (Next.js + @netlify/plugin-nextjs)
-                  │  /api/* rewritten by next.config.ts
-                  ▼
-           Render: elekeza-backend (Spring Boot, Docker, /actuator/health)
-                  ├── PostgreSQL 16 (Flyway V1–V21, ddl-auto=validate)
-                  └── SMS · Email · R2 storage · M-Pesa  (all default to mock)
-                  ▼
-           Render: elekeza-ai (FastAPI, Docker, /health, X-Internal-Key)
-                  ▼
-           AI provider (groq | openai | anthropic | google)
-```
-
-**Trust boundary:** the AI service is never called by the browser. `AI_INTERNAL_SECRET`
-(backend) must equal `INTERNAL_SECRET` (AI). Treat it as a production credential.
-
-### 5.4 Module map (backend)
-
-`analytics` · `attendance` · `auth` · `billing` · `calendar` (incl. `DeadlineVisibility`,
-`CountyKey`) · `common` (provider adapters) · `config/seed` (incl. `DemoSeedGuard`) ·
-`content` · `devices` · `finance` (M-Pesa gateway/listener) · `guardian` · `institution`
-(guardian links) · `learner` (progress, gamification, streaks) · `mastery` · `messaging` ·
-`notification` · `payments` · `privacy` (consent, erasure, retention) · `quiz` · `tutor`.
-
-### 5.5 Verified state at time of writing
-
-| Service | Build | Tests | Notes |
-|---|---|---|---|
-| backend | `bootJar` OK | 397/397 | PostgreSQL 16 path not re-verified (H2 in tests) |
-| ai-elewa | starts, `/health` 200 | 603/603 | real-provider run outstanding |
-| frontend | `next build` OK | 34/34 | **ESLint 17 errors — CI red** |
-
-Full detail: `docs/testing/TEST_RESULTS.md`. Consolidation: `docs/REPOSITORY_CONSOLIDATION_REPORT.md`.
+**Proposed clean target architecture (separate from current):**
+- Extract background jobs (notification fan-out, engagement ingestion, retention/erasure) into a
+  queue (Redis Streams / Postgres-backed) so request paths stay fast and offline writes queue safely.
+- Introduce per-learner deletion workflow before any scale beyond one pilot cohort.
+- Adopt full CSP + structured security-event logging before revenue.
+- Move to multi-instance-safe rate limiting and cache.

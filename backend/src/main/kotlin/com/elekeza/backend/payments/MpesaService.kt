@@ -44,6 +44,7 @@ class MpesaService(
     private val statusVerifier: MpesaStatusVerifier,
     private val finalizer: MpesaPaymentFinalizer,
     private val auditLogService: com.elekeza.backend.common.AuditLogService,
+    private val reconciliationEvents: PaymentReconciliationEventRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val baseUrl =
@@ -179,6 +180,17 @@ class MpesaService(
                 action = "MPESA_CALLBACK_UNKNOWN", category = "PAYMENT",
                 detail = "checkoutRequestId=$checkoutRequestId", success = false,
             )
+            recordReconciliationEvent(
+                referenceKey = "UNKNOWN:$checkoutRequestId",
+                checkoutRequestId = checkoutRequestId,
+                merchantRequestId = stkCallback["MerchantRequestID"] as? String,
+                reason = "UNKNOWN_CHECKOUT",
+                amount = (stkCallback["CallbackMetadata"] as? Map<*, *>)?.let { meta ->
+                    (meta["Item"] as? List<*>)?.filterIsInstance<Map<*, *>>()
+                        ?.find { it["Name"] == "Amount" }?.get("Value") as? Number
+                }?.toDouble(),
+                detail = "resultCode=${(stkCallback["ResultCode"] as? Number)?.toInt()} resultDesc=${(stkCallback["ResultDesc"] as? String)?.take(160)}",
+            )
             log.warn("M-Pesa callback for unknown CheckoutRequestID {}", checkoutRequestId)
             return mapOf("ResultCode" to 1, "ResultDesc" to "Failed")
         }
@@ -211,6 +223,14 @@ class MpesaService(
                 action = "MPESA_CALLBACK_MISMATCH", category = "PAYMENT",
                 detail = "checkoutRequestId=$checkoutRequestId actually-initiated-KES=${transaction.amount}",
                 success = false,
+            )
+            recordReconciliationEvent(
+                referenceKey = "AMOUNT_MISMATCH:$checkoutRequestId:$callbackAmount",
+                checkoutRequestId = checkoutRequestId,
+                reason = "AMOUNT_MISMATCH",
+                amount = callbackAmount,
+                accountReference = transaction.reference,
+                detail = "initiated=${transaction.amount} callback=$callbackAmount",
             )
             log.warn(
                 "M-Pesa callback amount mismatch for {}: initiated KES {} but callback reports KES {}",
@@ -311,6 +331,33 @@ class MpesaService(
                 }.sumOf { it.amount }
             }
         )
+    }
+
+    private fun recordReconciliationEvent(
+        referenceKey: String,
+        checkoutRequestId: String?,
+        reason: String,
+        amount: Double?,
+        merchantRequestId: String? = null,
+        accountReference: String? = null,
+        detail: String? = null,
+    ) {
+        runCatching {
+            if (reconciliationEvents.findByReferenceKey(referenceKey) == null) {
+                reconciliationEvents.save(
+                    PaymentReconciliationEvent(
+                        referenceKey = referenceKey.take(250),
+                        checkoutRequestId = checkoutRequestId,
+                        merchantRequestId = merchantRequestId,
+                        phoneMasked = null,
+                        amount = amount,
+                        accountReference = accountReference,
+                        reason = reason,
+                        detail = detail,
+                    )
+                )
+            }
+        }.onFailure { log.warn("Could not persist payment reconciliation event: {}", it.message) }
     }
 
     private fun getAccessToken(): String {

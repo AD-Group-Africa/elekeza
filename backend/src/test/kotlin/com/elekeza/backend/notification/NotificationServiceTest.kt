@@ -5,6 +5,7 @@ import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.common.AfricaTalkingSmsProvider
 import com.elekeza.backend.common.MockSmsProvider
 import com.elekeza.backend.common.SmsProvider
+import com.elekeza.backend.common.SmsSendOutcome
 import com.elekeza.backend.common.SmsService
 import com.elekeza.backend.content.ContentRepository
 import com.elekeza.backend.institution.GuardianLink
@@ -55,10 +56,10 @@ class NotificationServiceTest {
         Mockito.`when`(smsProvider.validateRecipient(anyString())).thenReturn(null)
         // First guardian's provider send throws; the second succeeds. Dispatched
         // via thenAnswer to avoid Kotlin nullability issues with eq() matchers.
-        Mockito.`when`(smsProvider.send(anyString(), anyString())).thenAnswer { inv ->
+        Mockito.`when`(smsProvider.sendMessage(anyString(), anyString())).thenAnswer { inv ->
             val recipient = inv.getArgument<String>(0)
             if (recipient == "+254700000101") throw IllegalStateException("SMS provider is not configured")
-            "mock-msg-$recipient"
+            SmsSendOutcome("mock-msg-$recipient")
         }
 
         // Must not throw: in-app notifications for BOTH guardians were saved
@@ -66,7 +67,7 @@ class NotificationServiceTest {
         service.notifyGuardianOnQuizComplete(studentId, 9L, 84.0)
 
         Mockito.verify(notificationRepo, Mockito.times(2)).save(Mockito.any(Notification::class.java))
-        Mockito.verify(smsProvider, Mockito.times(2)).send(anyString(), anyString())
+        Mockito.verify(smsProvider, Mockito.times(2)).sendMessage(anyString(), anyString())
     }
 
     @Test
@@ -84,7 +85,7 @@ class NotificationServiceTest {
         service.notifyGuardianOnQuizComplete(studentId, 9L, 55.0)
 
         Mockito.verify(notificationRepo, Mockito.times(1)).save(Mockito.any(Notification::class.java))
-        Mockito.verify(smsProvider, Mockito.never()).send(anyString(), anyString())
+        Mockito.verify(smsProvider, Mockito.never()).sendMessage(anyString(), anyString())
     }
 
     @Test
@@ -95,7 +96,8 @@ class NotificationServiceTest {
         val result = service.sendSms("+254711223344", "Your learner completed a quiz")
 
         assertTrue(result != null)
-        assertEquals("+254711223344", result!!.recipient)
+        // Recipient is masked in results; the full number must not be returned or logged.
+        assertTrue(result!!.recipient.contains("***"))
         assertEquals(1, mock.getSentMessages().size)
     }
 
@@ -151,19 +153,53 @@ class NotificationServiceTest {
  */
 class AfricaTalkingSmsProviderConfigTest {
 
+    private fun prodEnv() = org.springframework.mock.env.MockEnvironment().apply { setActiveProfiles("prod") }
+
+    private fun provider(apiKey: String = "k", username: String = "elekeza", env: org.springframework.mock.env.MockEnvironment = prodEnv()) =
+        AfricaTalkingSmsProvider(
+            apiKey = apiKey,
+            username = username,
+            senderId = "Elekeza",
+            baseUrl = "https://api.africastalking.com/version1/messaging",
+            connectTimeoutMs = 5000,
+            readTimeoutMs = 10000,
+            allowLiveInDev = false,
+            restTemplateBuilder = RestTemplateBuilder(),
+            environment = env,
+        )
+
     @Test
     fun `blank API key fails fast instead of faking delivery`() {
-        val provider = AfricaTalkingSmsProvider(apiKey = "", senderId = "Elekeza", restTemplateBuilder = RestTemplateBuilder())
-
         val ex = assertThrows(IllegalStateException::class.java) {
-            provider.send("+254711223344", "test message")
+            provider(apiKey = "").send("+254711223344", "test message")
         }
         assertTrue(ex.message!!.contains("not configured"))
     }
 
     @Test
+    fun `blank username fails fast instead of faking delivery`() {
+        val ex = assertThrows(IllegalStateException::class.java) {
+            provider(username = "").send("+254711223344", "test message")
+        }
+        assertTrue(ex.message!!.contains("not configured"))
+    }
+
+    @Test
+    fun `live SMS is refused in dev and test profiles`() {
+        val devEnv = org.springframework.mock.env.MockEnvironment().apply { setActiveProfiles("dev") }
+        val ex = assertThrows(IllegalStateException::class.java) {
+            provider(env = devEnv).send("+254711223344", "test message")
+        }
+        assertTrue(ex.message!!.contains("disabled"))
+        val testEnv = org.springframework.mock.env.MockEnvironment().apply { setActiveProfiles("test") }
+        assertThrows(IllegalStateException::class.java) {
+            provider(env = testEnv).send("+254711223344", "test message")
+        }
+    }
+
+    @Test
     fun `recipient validation rejects malformed numbers`() {
-        val provider = AfricaTalkingSmsProvider(apiKey = "k", senderId = "Elekeza", restTemplateBuilder = RestTemplateBuilder())
+        val provider = provider()
 
         assertTrue(provider.validateRecipient("nope") != null)
         assertTrue(provider.validateRecipient("+254711223344") == null)

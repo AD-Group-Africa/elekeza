@@ -54,6 +54,7 @@
   },
   "overrides": {
     "serialize-javascript": "^7.0.3",
-    "follow-redirects": "^1.16.3"
+    "follow-redirects": "^1.16.3",
+    "tar": "^8.1.10"
   }
 }

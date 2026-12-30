@@ -3,13 +3,14 @@ package com.elekeza.backend.common
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Service
+import java.util.concurrent.CopyOnWriteArrayList
 
 @Service
 @ConditionalOnProperty(name = ["sms.provider"], havingValue = "mock", matchIfMissing = false)
 class MockSmsProvider : SmsProvider {
 
     private val log = LoggerFactory.getLogger(javaClass)
-    private val sentMessages = mutableListOf<MockSmsRecord>()
+    private val sentMessages = CopyOnWriteArrayList<MockSmsRecord>()
 
     data class MockSmsRecord(
         val recipient: String,
@@ -18,10 +19,13 @@ class MockSmsProvider : SmsProvider {
         val sentAt: Long = System.currentTimeMillis()
     )
 
+    override fun providerName(): String = "mock"
+
     override fun send(recipient: String, message: String): String {
         val messageId = "mock-msg-${System.currentTimeMillis()}-${recipient.hashCode()}"
         sentMessages.add(MockSmsRecord(recipient = recipient, message = message, messageId = messageId))
-        log.info("MOCK: SMS sent to $recipient — messageId=$messageId")
+        // Mask the recipient: mock logs must follow the same PII rule as live.
+        log.info("MOCK: SMS recorded recipient={} messageId={}", PhoneMask.mask(recipient), messageId)
         return messageId
     }
 

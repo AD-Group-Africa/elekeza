@@ -11,6 +11,7 @@ import {
   useAccessibilitySettings,
 } from '../AccessibilitySettingsProvider';
 import { accessibilityApi, type ServerAccessibilityProfile } from '../api';
+import { learnerApi } from '../../learner/api';
 
 /** A toggle is either a plain boolean setting or the dyslexia-friendly font. */
 type SettingKey = AccessibilityBooleanKey | 'dyslexiaFont';
@@ -129,9 +130,14 @@ function toServerProfile(s: AccessibilitySettings): ServerAccessibilityProfile {
 
 /**
  * Accessibility settings. Applied instantly on this device (via the shared
- * AccessibilitySettingsProvider) and mirrored to the learner's server-side
- * accessibility profile when the user changes something, so choices follow
- * them to other devices.
+ * AccessibilitySettingsProvider using localStorage). Changes persist only
+ * on this device and do not follow the user to other accounts or devices.
+ * 
+ * Server-persisted learner preferences (via /api/learner/preferences) are a
+ * separate system that follows the learner across devices — they control
+ * presentation features like text size, explanation style, and density, with
+ * source attribution (EXPLICIT/TEACHER/GUARDIAN/OBSERVED/SYSTEM). Changes to
+ * either system do not affect the other.
  */
 export default function AccessibilitySettingsScreen() {
   const { settings, setSetting, toggleSetting } = useAccessibilitySettings();
@@ -150,6 +156,13 @@ export default function AccessibilitySettingsScreen() {
   useEffect(() => {
     if (!changedByUser.current || !user) return;
     const timer = setTimeout(() => {
+      // Mirror the AccessibilitySettingsProvider largeText flag to the
+      // server‑persisted learner preferences, so it follows the learner
+      // across devices. The AccessibilitySettingsProvider is device‑local
+      // only; this is a targeted sync for this one flag.
+      const largeTextValue = settings.largeText ? "LARGE" : "MEDIUM";
+      learnerApi.setPreference('TEXT_SIZE', largeTextValue).catch(() => undefined);
+      // Also mirror the theme subset to the server accessibility profile.
       accessibilityApi.saveProfile(user.learnerId, toServerProfile(settings)).catch(() => undefined);
     }, 800);
     return () => clearTimeout(timer);
@@ -175,7 +188,7 @@ export default function AccessibilitySettingsScreen() {
     <div className="mx-auto max-w-3xl space-y-4" aria-busy={!mounted}>
       <PageHeader
         title="Accessibility Settings"
-        description="Changes apply instantly on this device and follow you to others."
+        description="Applied instantly on this device only; they do not follow the user to other devices or accounts."
       />
       {!mounted ? (
         <p className="text-purple-300" aria-live="polite">

@@ -143,7 +143,13 @@ class NotificationService(
             // remaining guardians' in-app record or SMS.
             val guardianPhone = guardianUser.phone ?: return@forEach
             try {
-                smsService.sendSms(guardianPhone, body)?.let { smsResult ->
+                smsService.sendSms(
+                    recipient = guardianPhone,
+                    message = body,
+                    institutionId = guardianUser.institutionId ?: student.institutionId,
+                    userId = guardianUser.id,
+                    idempotencyKey = "notify:quiz:$studentId:$contentId:$guardianUserId:${score.toInt()}",
+                )?.let { smsResult ->
                     log.debug("SMS sent to guardian for student quiz completion: ${smsResult.messageId}")
                 }
             } catch (e: Exception) {
@@ -165,7 +171,13 @@ class NotificationService(
         val teacherUser = userRepo.findById(teacherId).orElse(null) ?: return
         val teacherPhone = teacherUser.phone
         if (teacherPhone != null && teacherPhone.isNotBlank()) {
-            smsService.sendSms(teacherPhone, "$learnerName was flagged for review ($signalType). Open the support signals page to review.")?.let { smsResult ->
+            smsService.sendSms(
+                recipient = teacherPhone,
+                message = "$learnerName was flagged for review ($signalType). Open the support signals page to review.",
+                institutionId = teacherUser.institutionId,
+                userId = teacherUser.id,
+                idempotencyKey = "notify:support:$teacherId:$learnerName:$signalType",
+            )?.let { smsResult ->
                 log.debug("SMS sent to teacher for support flag: ${smsResult.messageId}")
             }
         }
@@ -185,7 +197,13 @@ class NotificationService(
         // Also send SMS to student if phone number is available
         val studentPhone = studentUser.phone
         if (studentPhone != null && studentPhone.isNotBlank()) {
-            smsService.sendSms(studentPhone, "Your teacher assigned you: \"$lessonTitle\". Open it from your home screen.")?.let { smsResult ->
+            smsService.sendSms(
+                recipient = studentPhone,
+                message = "Your teacher assigned you: \"$lessonTitle\". Open it from your home screen.",
+                institutionId = studentUser.institutionId,
+                userId = studentUser.id,
+                idempotencyKey = "notify:assignment:$studentId:$contentId",
+            )?.let { smsResult ->
                 log.debug("SMS sent to student for lesson assignment: ${smsResult.messageId}")
             }
         }

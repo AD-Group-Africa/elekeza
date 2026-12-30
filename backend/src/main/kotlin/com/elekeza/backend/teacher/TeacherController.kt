@@ -34,7 +34,7 @@ class TeacherController(
     // Numeric ID is the established API contract (frontend types it as number
     // and posts studentIds: number[]); exposing it as a String was a Sprint 3
     // regression against the domain model.
-    data class StudentDto(val id: Long, val name: String, val email: String, val sneType: String)
+    data class StudentDto(val id: Long, val name: String, val email: String, val sneType: String, val gradeLevel: String?)
     data class CreateStudentRequest(val email: String, val fullName: String, val password: String, val sneType: String)
     data class AssignContentRequest(val contentId: Long, val studentIds: List<Long>)
     data class LinkGuardianRequest(val studentId: Long, val guardianEmail: String, val relationship: String = "PARENT")
@@ -45,9 +45,11 @@ class TeacherController(
         val students = userRepo.findByInstitutionIdAndRole(institutionId, UserRole.STUDENT)
         // Surface the learner's real SNE profile so teachers see who needs which
         // support — hardcoded "NONE" hid Elekeza's core differentiation story.
-        val sneByUser = learnerProfileRepo.findByUserIdIn(students.map { it.id })
-            .associate { it.userId to (it.sneType?.name ?: "NONE") }
-        val dtos = students.map { s -> StudentDto(s.id, s.name, s.email, sneByUser[s.id] ?: "NONE") }
+        val profilesByUser = learnerProfileRepo.findByUserIdIn(students.map { it.id }).associateBy { it.userId }
+        val dtos = students.map { s ->
+            val profile = profilesByUser[s.id]
+            StudentDto(s.id, s.name, s.email, profile?.sneType?.name ?: "NONE", profile?.gradeLevel)
+        }
         return ResponseEntity.ok(dtos)
     }
 
@@ -61,7 +63,7 @@ class TeacherController(
             role = UserRole.STUDENT,
             institutionId = institutionId
         ))
-        return ResponseEntity.ok(StudentDto(student.id, student.name, student.email, "NONE"))
+        return ResponseEntity.ok(StudentDto(student.id, student.name, student.email, "NONE", null))
     }
 
     @PostMapping("/content/assign")
@@ -102,8 +104,24 @@ class TeacherController(
         // Only a currently-active link suppresses the grant: a revoked or expired
         // relationship must be re-establishable by the school (and until then it
         // authorizes nothing, because GuardianAccessService ignores it).
-        val exists = guardianAccess.isActiveGuardianOf(guardian, student.id)
-        if (!exists) guardianLinkRepo.save(GuardianLink(guardianId = guardian.id, learnerId = student.id, relationship = req.relationship))
+        // Re-linking reuses the existing guardian_links row (reactivating it) rather
+        // than inserting a duplicate for the same (guardian, learner) pair.
+        val existing = guardianLinkRepo.findByGuardianId(guardian.id).firstOrNull { it.learnerId == student.id }
+        if (existing == null) {
+            guardianLinkRepo.save(GuardianLink(guardianId = guardian.id, learnerId = student.id, relationship = req.relationship))
+        } else if (!guardianAccess.isActiveGuardianOf(guardian, student.id)) {
+            guardianLinkRepo.save(
+                GuardianLink(
+                    id = existing.id,
+                    guardianId = existing.guardianId,
+                    learnerId = existing.learnerId,
+                    relationship = req.relationship,
+                    isActive = true,
+                    expiresAt = null,
+                    revokedAt = null,
+                )
+            )
+        }
         return ResponseEntity.ok(mapOf("linked" to true, "guardianId" to guardian.id, "studentId" to student.id))
     }
 
