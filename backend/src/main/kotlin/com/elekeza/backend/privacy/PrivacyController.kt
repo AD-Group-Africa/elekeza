@@ -119,7 +119,8 @@ class PrivacyController(
     /**
      * Erase an account.
      *
-     *  * No `userId`, or your own id → self-service erasure, immediately.
+     *  * No `userId`, or your own id → self-service erasure, immediately. Not for
+     *    learners: their school or a platform ADMIN does it.
      *  * Another user's id → platform ADMIN (any account), or SCHOOL_ADMIN for a
      *    learner, teacher or guardian in its own school.
      *
@@ -134,7 +135,14 @@ class PrivacyController(
         val targetId = body.userId
 
         val result = when {
-            targetId == null || targetId == user.id -> erasureService.eraseSelf(user, body.reason)
+            targetId == null || targetId == user.id -> {
+                // Erasure cannot be undone, so a child may not trigger it alone.
+                if (user.role == UserRole.STUDENT) throw ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Ask your parent, guardian or school to do this for you"
+                )
+                erasureService.eraseSelf(user, body.reason)
+            }
             user.role == UserRole.ADMIN || user.role == UserRole.SCHOOL_ADMIN ->
                 erasureService.eraseByAdmin(user, targetId, body.reason)
             else -> throw ResponseStatusException(
@@ -150,7 +158,8 @@ class PrivacyController(
                 "linksRevoked" to result.linksRevoked,
                 "consentsWithdrawn" to result.consentsWithdrawn,
                 "refreshTokensRevoked" to result.refreshTokensDeleted,
-                "note" to "Identifying data removed and the account deactivated. School academic records are retained without identifying details."
+                "personalRecordsRemoved" to result.personalRecordsRemoved,
+                "note" to "Identifying data, support needs, notes and messages removed, and the account deactivated. Attendance, marks and payment records are retained."
             )
         )
     }

@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Award, BookOpen, Download, Star, TrendingUp } from 'lucide-react';
 import { Button, ButtonLink, Card, EmptyState, LoadingState, PageHeader } from '@/components/ui';
 import { downloadTextFile } from '@/lib/download';
+import { useAccessibilitySettings } from '@/features/accessibility';
 import { useAuth } from '@/features/auth';
 import { attendanceApi } from '@/features/attendance/api';
 import { curriculumApi, curriculumKeys } from '@/features/curriculum/api';
@@ -39,17 +40,22 @@ function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string
   );
 }
 
+/** Without `game` (rewards are off) the report has no points, stars or streak. */
 function buildReport(progress: ProgressDashboard | undefined, game: Gamification | undefined, streak: number): string {
   return [
     'Elekeza Student Progress Report',
     `Name: ${progress?.name || 'Student'}`,
     `Lessons Completed: ${progress?.completedLessons || 0}`,
     `Quizzes Taken: ${progress?.quizzesTaken || 0}`,
-    `Average Score: ${progress?.averageScore || 0}%`,
-    `Stars: ${game?.stars ?? 0} of 5`,
-    `Level: ${game?.level ?? 0} (${game?.levelName ?? ''})`,
-    `Points: ${game?.points ?? 0}`,
-    `Learning Streak: ${streak} ${streak === 1 ? 'day' : 'days'}`,
+    `Average Score: ${Math.round(progress?.averageScore || 0)}%`,
+    ...(game
+      ? [
+          `Stars: ${game.stars} of 5`,
+          `Level: ${game.level} (${game.levelName})`,
+          `Points: ${game.points}`,
+          `Learning Streak: ${streak} ${streak === 1 ? 'day' : 'days'}`,
+        ]
+      : []),
     `Date: ${new Date().toLocaleDateString()}`,
   ].join('\n');
 }
@@ -57,6 +63,7 @@ function buildReport(progress: ProgressDashboard | undefined, game: Gamification
 export default function ProgressScreen() {
   const progress = useProgressDashboard();
   const game = useGamification();
+  const { settings } = useAccessibilitySettings();
   const analytics = useQuery({ queryKey: learnerKeys.analytics, queryFn: learnerApi.analytics });
   const mastery = useQuery({ queryKey: learnerKeys.mastery, queryFn: learnerApi.mastery });
   const me = useAuth().user?.learnerId;
@@ -86,6 +93,7 @@ export default function ProgressScreen() {
   }
 
   const p = progress.data;
+  const rewards = settings.rewards ? game.data : undefined;
   const streak = p?.learningStreak ?? analytics.data?.learningStreak ?? 0;
   const recent = p?.recentLessons ?? [];
   const weekly = analytics.data?.weeklyActivity ?? [];
@@ -98,14 +106,14 @@ export default function ProgressScreen() {
         actions={
           <Button
             icon={<Download size={18} aria-hidden="true" />}
-            onClick={() => downloadTextFile('elekeza-progress-report.txt', buildReport(p, game.data, streak))}
+            onClick={() => downloadTextFile('elekeza-progress-report.txt', buildReport(p, rewards, streak))}
           >
             Download report
           </Button>
         }
       />
 
-      {game.data && <LevelProgress game={game.data} size="lg" />}
+      {rewards && <LevelProgress game={rewards} size="lg" />}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
@@ -121,13 +129,15 @@ export default function ProgressScreen() {
         <StatCard
           icon={<TrendingUp size={24} className="text-purple-400" />}
           label="Average score"
-          value={`${p?.averageScore || 0}%`}
+          value={`${Math.round(p?.averageScore || 0)}%`}
         />
-        <StatCard
-          icon={<Award size={24} className="text-yellow-400" />}
-          label="Learning streak"
-          value={`${streak} ${streak === 1 ? 'day' : 'days'}`}
-        />
+        {settings.rewards && (
+          <StatCard
+            icon={<Award size={24} className="text-yellow-400" />}
+            label="Learning streak"
+            value={`${streak} ${streak === 1 ? 'day' : 'days'}`}
+          />
+        )}
       </div>
 
       {masteryRows.length > 0 && (
@@ -162,7 +172,7 @@ export default function ProgressScreen() {
         </Card>
       )}
 
-      {game.data && (game.data.badges?.length || game.data.achievements.length > 0) && (
+      {rewards && (rewards.badges?.length || rewards.achievements.length > 0) && (
         <Card
           title={
             <span className="flex items-center gap-2">
@@ -170,11 +180,11 @@ export default function ProgressScreen() {
             </span>
           }
         >
-          {game.data.badges?.length ? (
-            <BadgeGallery badges={game.data.badges} />
+          {rewards.badges?.length ? (
+            <BadgeGallery badges={rewards.badges} />
           ) : (
             <div className="flex flex-wrap gap-3">
-              {game.data.achievements.map((label) => (
+              {rewards.achievements.map((label) => (
                 <span key={label} className="flex items-center gap-1 rounded-full bg-white/5 px-3 py-1">
                   <span aria-hidden="true">🏅</span>
                   <span className="text-xs text-purple-200">{label}</span>

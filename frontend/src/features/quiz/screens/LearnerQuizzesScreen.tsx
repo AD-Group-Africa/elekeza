@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { ClipboardCheck } from 'lucide-react';
-import { ButtonLink, EmptyState, LoadingState, PageHeader } from '@/components/ui';
+import { ButtonLink, EmptyState, LoadError, LoadingState, PageHeader } from '@/components/ui';
 import { ROUTES } from '@/config/routes';
 import { useProgressDashboard } from '@/features/learner/api';
 
 /** Practice quizzes waiting for the learner (from their progress dashboard). */
 export default function LearnerQuizzesScreen() {
-  const { data, isLoading } = useProgressDashboard();
+  const { data, isLoading, isError, refetch } = useProgressDashboard();
   const quizzes = (data?.upcomingQuizzes ?? []).filter((q) => q.lessonId != null);
 
   return (
@@ -16,6 +16,8 @@ export default function LearnerQuizzesScreen() {
       <PageHeader title="My Quizzes" />
       {isLoading ? (
         <LoadingState />
+      ) : isError && !data ? (
+        <LoadError what="your quizzes" onRetry={refetch} />
       ) : quizzes.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheck size={40} />}

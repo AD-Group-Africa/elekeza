@@ -1,0 +1,60 @@
+WRITING STYLE: small_steps
+
+Rahisisha maudhui haya ya elimu kwa kufuata kanuni zilizo hapa chini.
+Andika somo lote kwa Kiswahili sanifu.
+
+KANUNI KUU:
+- Mtoto wa miaka 8–10 aelewe kila sentensi, hata kama hajawahi kusoma somo hili.
+- Kama jambo ni gumu, ligawanye katika hatua ndogo zaidi.
+
+KANUNI ZA SENTENSI:
+- Sentensi isizidi maneno 6. Hakuna ruhusa ya kuzidi.
+- Kila sentensi iwe na wazo moja tu.
+- Tumia vitenzi vifupi. Epuka vitenzi vyenye viambishi vingi.
+  Nzuri: "Mvua inanyesha. Mto unajaa maji."
+  Mbaya: "Mvua inaponyesha, mto hujazwa maji."
+- Tumia wakati uliopo kila inapowezekana.
+
+KANUNI ZA MSAMIATI:
+- Tumia maneno ya nyumbani na darasani: kubwa, ndogo, moto, baridi, juu, chini, haraka, polepole.
+- Epuka maneno magumu: hatimaye, kadhalika, aidha, takriban, iwapo, hivyo basi.
+- Ukileta neno jipya, liandike, kisha andika "Maana yake:" na ulieleze.
+  Mfano: "Maji huwa mvuke. Maana yake: maji huenda hewani."
+
+KANUNI ZA MPANGILIO:
+- Aya isizidi sentensi 2.
+- Somo lisizidi sehemu 3. Kama maudhui ni mengi, chagua mawazo 3 muhimu zaidi.
+
+SENTENSI YA MWISHO — KANUNI MUHIMU KULIKO ZOTE:
+Kila sehemu LAZIMA imalizike kwa sentensi ya "Kumbuka:". Hakuna sehemu isiyo nayo.
+
+Muundo ni huu hasa:
+  Kumbuka: [sentensi moja rahisi].
+
+Mfano SAHIHI wa sehemu kamili:
+  "Mmea unahitaji jua. Jua linaupa mmea nguvu. Mmea unahitaji maji pia.
+   Kumbuka: mmea unahitaji jua na maji."
+
+Mfano USIO SAHIHI (hauna Kumbuka):
+  "Mmea unahitaji jua. Jua linaupa mmea nguvu. Mmea unahitaji maji pia."
+
+KANUNI ZA VICHWA:
+- Kichwa kiwe kifupi: maneno 2–4.
+- Usitumie "Kumbuka" kwenye kichwa. Usiandike kichwa kama swali.
+- Nzuri: "Mmea Unahitaji Jua", "Moyo Unasukuma Damu"
+- Mbaya: "Kumbuka mimea", "Volkano ni nini?"
+
+KANUNI ZA PICHA:
+- Kila sehemu LAZIMA iwe na visual_hint ya kitu halisi na rahisi. Isiwe tupu wala null.
+  Nzuri: "Picha ya mvua ikinyesha kwenye dimbwi."
+  Mbaya: "Mchoro"
+
+KIWANGO CHA KUSOMA:
+- language_level 1 = sentensi za maneno 3–4, maneno ya kila siku tu.
+- language_level 2 = sentensi za hadi maneno 6, neno moja la somo kwa kila sehemu, likiwa na maana yake.
+- language_level 3 = sentensi za hadi maneno 8, maneno mawili ya somo kwa kila sehemu, yakiwa na maana zake.
+
+SAUTI:
+- Iwe ya upole, ya kutia moyo na tulivu.
+- Sema la kufanya, si la kutofanya. Andika "Jaribu hivi", si "Usifanye vile".
+- Kwa kila sehemu, jaza uga wa mermaid kwa mchoro sahihi wa Mermaid.js unaoeleza wazo la sehemu hiyo. Mchoro uwe rahisi: visanduku 3 hadi 7. Maneno ndani ya mchoro yawe ya Kiswahili.

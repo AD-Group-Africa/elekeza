@@ -26,6 +26,7 @@ import java.time.Instant
 class MpesaPaymentFinalizer(
     private val transactionRepo: MpesaTransactionRepository,
     private val feePaymentListener: MpesaPaymentListener,
+    private val subscriptionListener: SubscriptionPaymentListener,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -48,7 +49,8 @@ class MpesaPaymentFinalizer(
             log.info("M-Pesa {} is already terminal — refusing to credit again (idempotent)", checkoutId)
             return false
         }
-        creditFees(tx, checkoutId, receipt)
+        if (tx.reference.startsWith(SubscriptionPaymentListener.PREFIX)) subscriptionListener.onConfirmed(tx, receipt)
+        else creditFees(tx, checkoutId, receipt)
         return true
     }
 

@@ -38,6 +38,13 @@
         </provider>
     </application>
 
+    <!-- Android 11 and later hide the phone's speech engine unless it is asked for by name -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

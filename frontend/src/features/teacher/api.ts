@@ -117,6 +117,8 @@ export const teacherApi = {
       })),
     ),
   createStudent: (student: NewStudent) => apiClient.post('/teacher/student', student),
+  changeSupportNeed: (studentId: number, sneType: string) =>
+    apiClient.put(`/teacher/student/${studentId}/support-need`, { sneType }),
   /** Headline numbers for one learner (staff of the same school). */
   studentProgress: (studentId: number) =>
     apiClient

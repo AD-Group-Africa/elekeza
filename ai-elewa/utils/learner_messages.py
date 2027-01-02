@@ -165,22 +165,22 @@ _MESSAGES: dict[str, dict[str, str]] = {
     # Content appears to be non-English or gibberish.
     "NON_ENGLISH": {
         "dyslexia": (
-            "We could not read that text. Please send text written in English."
+            "We could not read that text. Please send text in English or Kiswahili."
         ),
         "adhd": (
-            "That text did not look like English. Send English text and try again."
+            "We could not read that text. Send English or Kiswahili and try again."
         ),
         "autism": (
-            "The text you sent is not in English. "
-            "Elewa currently works with English text only. "
-            "Please send your content in English."
+            "The text you sent is not in English or Kiswahili. "
+            "Elewa works with English and Kiswahili text. "
+            "Please send your content in one of these languages."
         ),
         "intellectual_disability": (
-            "We need English text. Please send English text."
+            "We cannot read that. Please send English or Kiswahili."
         ),
         "_generic": (
-            "The content does not appear to be in English. "
-            "Please send your content in English."
+            "The content does not appear to be in English or Kiswahili. "
+            "Please send your content in one of these languages."
         ),
     },
 

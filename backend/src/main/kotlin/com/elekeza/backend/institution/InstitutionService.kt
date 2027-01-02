@@ -1,5 +1,8 @@
 ﻿package com.elekeza.backend.institution
 
+import com.elekeza.backend.learner.averageScore
+import com.elekeza.backend.auth.GeneratedEmailAddresses
+import com.elekeza.backend.auth.TemporaryPasswordService
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
@@ -19,7 +22,6 @@ import org.springframework.web.multipart.MultipartFile
 import java.io.InputStreamReader
 import java.time.Instant
 import java.time.LocalDateTime
-import java.util.UUID
 
 @Service
 class InstitutionService(
@@ -29,6 +31,7 @@ class InstitutionService(
     private val guardianLinkRepo: GuardianLinkRepository,
     private val lessonProgressRepo: LessonProgressRepository,
     private val passwordEncoder: PasswordEncoder,
+    private val temporaryPasswords: TemporaryPasswordService,
     @org.springframework.beans.factory.annotation.Value("\${app.institution.approval-required:false}")
     private val approvalRequired: Boolean = false,
 ) {
@@ -223,10 +226,13 @@ class InstitutionService(
                     )
                 }
 
-                val learnerTempPassword = generateTempPassword()
+                val learnerPassword = temporaryPasswords.issue()
+                val learnerTempPassword = learnerPassword.raw
                 val learner = userRepo.save(User(
                     email = studentEmail,
-                    password = passwordEncoder.encode(learnerTempPassword),
+                    password = learnerPassword.hash,
+                    mustChangePassword = true,
+                    tempPasswordExpiresAt = learnerPassword.expiresAt,
                     name = "${row.firstName} ${row.lastName}",
                     role = UserRole.STUDENT,
                     institutionId = institutionId,
@@ -243,15 +249,17 @@ class InstitutionService(
 
                 if (row.guardianPhone != null || row.guardianEmail != null) {
                     val guardianEmail = row.guardianEmail
-                        ?: "guardian_${row.firstName.lowercase()}_${learner.id}@placeholder.elekeza.app"
+                        ?: "guardian_${row.firstName.lowercase()}_${learner.id}@${GeneratedEmailAddresses.GUARDIAN_DOMAIN}"
                     var guardianTempPassword: String? = null
                     var guardian = userRepo.findByEmail(guardianEmail)
                     if (guardian == null) {
-                        val generated = generateTempPassword()
-                        guardianTempPassword = generated
+                        val generated = temporaryPasswords.issue()
+                        guardianTempPassword = generated.raw
                         guardian = userRepo.save(User(
                             email = guardianEmail,
-                            password = passwordEncoder.encode(generated),
+                            password = generated.hash,
+                            mustChangePassword = true,
+                            tempPasswordExpiresAt = generated.expiresAt,
                             // Prefer the provided guardian name; fall back to a
                             // respectful generic label when the school didn't supply one.
                             name = row.guardianName ?: "Guardian of ${row.firstName}",
@@ -435,7 +443,7 @@ class InstitutionService(
                 sneType = profiles[student.id]?.sneType?.name,
                 gradeLevel = profiles[student.id]?.gradeLevel,
                 lessonsCompleted = completed.size,
-                averageScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else null,
+                averageScore = completed.averageScore(),
                 lastActive = progress.mapNotNull { it.completedAt }.maxOrNull() ?: progress.firstOrNull()?.createdAt,
             )
         }
@@ -443,10 +451,8 @@ class InstitutionService(
 
     private fun generateStudentEmail(firstName: String, lastName: String, institutionId: Long): String {
         val base = "${firstName.lowercase()}.${lastName.lowercase()}".replace(Regex("[^a-z.]"), "")
-        return "$base.s${institutionId}@elekeza.school"
+        return "$base.s${institutionId}@${GeneratedEmailAddresses.LEARNER_DOMAIN}"
     }
-
-    private fun generateTempPassword(): String = UUID.randomUUID().toString().take(12)
 }
 
 

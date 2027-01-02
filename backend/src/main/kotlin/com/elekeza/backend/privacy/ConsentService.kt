@@ -38,13 +38,16 @@ class ConsentService(
          * that was actually presented, so a later policy cannot be retro-fitted
          * to an older agreement.
          */
-        const val POLICY_VERSION = "2026-11-15"
+        const val POLICY_VERSION = "2026-12-31"
 
         val POLICY_TEXT = mapOf(
             ConsentType.GUARDIAN_DATA_PROCESSING to
                 "Elekeza may process my account details (name, email, phone) to operate the service.",
             ConsentType.LEARNER_DATA_PROCESSING to
-                "Elekeza may process my child's school information (attendance, assignments, progress, school dates) for the purpose of supporting their learning.",
+                "Elekeza may process my child's school information (attendance, assignments, progress, school dates) and " +
+                    "learning support needs to support their learning. Outside AI services may process lesson text, " +
+                    "my child's quiz answers and what my child types into lesson search, without my child's name or " +
+                    "the name of any disability.",
             ConsentType.GUARDIAN_COMMUNICATIONS to
                 "Elekeza may contact me about my child's school activity. This can be withdrawn at any time."
         )

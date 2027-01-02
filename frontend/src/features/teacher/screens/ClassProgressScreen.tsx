@@ -30,7 +30,7 @@ export default function ClassProgressScreen() {
         <>
           <Card title="Learner Performance">
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={students.map((s) => ({ name: s.studentName, score: s.averageScore }))}>
+              <BarChart data={students.map((s) => ({ name: s.studentName, score: Math.round(s.averageScore) }))}>
                 <XAxis dataKey="name" stroke="#a78bfa" />
                 <YAxis stroke="#a78bfa" domain={[0, 100]} />
                 <Tooltip />
@@ -55,7 +55,7 @@ export default function ClassProgressScreen() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm text-purple-300">{s.completedLessons} lessons</p>
-                    <p className="text-xs text-purple-400">{s.averageScore}% avg</p>
+                    <p className="text-xs text-purple-400">{Math.round(s.averageScore)}% avg</p>
                   </div>
                 </li>
               ))}

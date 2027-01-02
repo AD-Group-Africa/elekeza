@@ -7,10 +7,13 @@
  */
 
 import Link from 'next/link';
+import { LoadError } from '@/components/ui';
+import { useAccessibilitySettings } from '@/features/accessibility';
 import { ROUTES } from '@/config/routes';
 import { upcoming, useDeadlines } from '@/features/calendar/api';
 import { DeadlineList } from '@/features/calendar/components/DeadlineList';
 import { useGamification, useProgressDashboard } from '../api';
+import { DailyGoal } from '../components/DailyGoal';
 import LearningCompanion, { type CompanionState } from '../components/LearningCompanion';
 import { LevelProgress } from '../components/LevelProgress';
 
@@ -22,6 +25,7 @@ function timeGreeting(): string {
 export default function LearnerHomeScreen() {
   const progress = useProgressDashboard();
   const game = useGamification();
+  const { settings } = useAccessibilitySettings();
   const deadlines = useDeadlines();
   const comingUp = upcoming(deadlines.data ?? []).slice(0, 3);
 
@@ -46,9 +50,14 @@ export default function LearnerHomeScreen() {
         <p className="mt-1 text-lg text-purple-300">{companionLine}</p>
       </section>
 
-      {game.data && (
-        <section className="mx-auto mt-6 max-w-2xl" aria-label="Your level">
-          <LevelProgress game={game.data} />
+      {progress.isError && !progress.data && (
+        <LoadError what="your progress" onRetry={progress.refetch} className="mx-auto mt-6 max-w-2xl" />
+      )}
+
+      {game.data && settings.rewards && (
+        <section className="mx-auto mt-6 max-w-2xl space-y-4" aria-label="Your rewards">
+          {!settings.fewerChoices && <LevelProgress game={game.data} />}
+          <DailyGoal game={game.data} />
         </section>
       )}
 
@@ -88,8 +97,12 @@ export default function LearnerHomeScreen() {
 
         <div className="grid grid-cols-2 gap-4">
           <BigChoice href="/student-lessons" emoji="🧭" title="Explore" subtitle="Discover new worlds" />
-          <BigChoice href="/student-quizzes" emoji="🎯" title="Play" subtitle="Try a challenge" />
-          <BigChoice href="/progress" emoji="🌟" title="My Journey" subtitle="See how far you've come" />
+          {!settings.fewerChoices && (
+            <>
+              <BigChoice href="/student-quizzes" emoji="🎯" title="Play" subtitle="Try a challenge" />
+              <BigChoice href="/progress" emoji="🌟" title="My Journey" subtitle="See how far you've come" />
+            </>
+          )}
           <BigChoice href="/learner/preferences" emoji="🎨" title="How I Learn" subtitle="Make Elekeza yours" />
         </div>
       </section>

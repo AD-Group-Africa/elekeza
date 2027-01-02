@@ -55,6 +55,10 @@ data class Content(
     @Column(name = "objective_id")
     val objectiveId: Long? = null,
 
+    /** Checked by Elekeza's team and offered to children who have no school here. */
+    @Column(name = "family_library", nullable = false)
+    val familyLibrary: Boolean = false,
+
     @Column(name = "created_at")
     val createdAt: LocalDateTime = LocalDateTime.now(),
 

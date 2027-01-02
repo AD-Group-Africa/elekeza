@@ -16,6 +16,9 @@ interface ContentRepository : JpaRepository<Content, Long> {
 
     fun findByIdAndUserId(id: Long, userId: Long): Content?
 
+    fun findByFamilyLibraryTrueOrderByTitleAsc(): List<Content>
+    fun findByUserIdInOrderByTitleAsc(userIds: Collection<Long>): List<Content>
+
     @Modifying
     @Query("UPDATE Content c SET c.status = :status, c.updatedAt = :now WHERE c.id = :id")
     fun updateStatus(

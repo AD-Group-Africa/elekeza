@@ -6,9 +6,11 @@ import { Lock, Menu } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import NotificationBell from '@/features/notifications/components/NotificationBell';
 import ElekezaAssist from '@/components/layout/ElekezaAssist';
+import { ConsentWaiting } from '@/features/privacy/components/ConsentWaiting';
 import { ButtonLink, EmptyState, LoadingState } from '@/components/ui';
-import { canAccessRoute } from '@/config/routes';
+import { ROUTES, canAccessRoute } from '@/config/routes';
 import { roleHome, roleLabel } from '@/lib/roles';
+import { BreakReminder } from './BreakReminder';
 import { MobileBottomNav } from './MobileBottomNav';
 import { SidebarNav } from './SidebarNav';
 
@@ -26,6 +28,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login');
+    else if (user?.mustChangePassword) router.replace(ROUTES.changePassword);
   }, [loading, user, router]);
 
   // Mobile menu: close on Escape.
@@ -38,13 +41,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [mobileOpen]);
 
-  if (!user) {
+  // With a temporary password the server refuses every page's requests.
+  if (!user || user.mustChangePassword) {
     return (
       <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-gradient)' }}>
-        <LoadingState label={loading ? 'Loading…' : 'Taking you to sign in…'} />
+        <LoadingState label={loading || user ? 'Loading…' : 'Taking you to sign in…'} />
       </div>
     );
   }
+
+  if (user.guardianConsentRequired) return <ConsentWaiting onSignOut={logout} />;
 
   const role = user.role;
   const closeMobile = () => setMobileOpen(false);
@@ -95,6 +101,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div className="mb-2 flex justify-end">
           <NotificationBell />
         </div>
+        {role === 'STUDENT' && <BreakReminder />}
         {canAccessRoute(role, pathname) ? (
           children
         ) : (

@@ -41,9 +41,11 @@ def make_request(
 # System prompt
 # ---------------------------------------------------------------------------
 
-def test_system_prompt_contains_profile():
+def test_system_prompt_contains_only_the_rules_for_the_profile():
     prompt = _build_system_prompt("dyslexia", 1, None)
-    assert "dyslexia" in prompt
+    assert "max 12 words" in prompt
+    assert "max 8 words" not in prompt
+    assert "dyslexia" not in prompt.lower()
 
 
 def test_system_prompt_contains_language_level():

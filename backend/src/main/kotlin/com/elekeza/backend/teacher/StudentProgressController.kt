@@ -1,5 +1,6 @@
 package com.elekeza.backend.teacher
 
+import com.elekeza.backend.learner.averageScore
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
@@ -63,7 +64,7 @@ class StudentProgressController(
                 assignedLessons = rows.size,
                 inProgressLessons = inProgress,
                 completedLessons = completed.size,
-                averageScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else 0.0
+                averageScore = completed.averageScore() ?: 0.0
             )
         }
         return ResponseEntity.ok(dtos)

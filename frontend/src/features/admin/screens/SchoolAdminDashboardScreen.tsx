@@ -3,10 +3,10 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, GraduationCap, Users } from 'lucide-react';
-import { ButtonLink, Card, PageHeader } from '@/components/ui';
+import { LoadError, ButtonLink, Card, PageHeader } from '@/components/ui';
 import { adminApi, adminKeys, type SchoolLearner } from '../api';
 
-function Kpi({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function Kpi({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
     <Card className="flex flex-col items-center">
       <span aria-hidden="true" className="mb-2">
@@ -33,27 +33,38 @@ export default function SchoolAdminDashboardScreen() {
   return (
     <div className="space-y-6">
       <PageHeader title="School Administration" />
+      {((stats.isError && !stats.data) || (learners.isError && !learners.data)) && (
+        <LoadError
+          what="all of your school's numbers"
+          onRetry={() => {
+            void stats.refetch();
+            void learners.refetch();
+          }}
+        />
+      )}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <Kpi
           icon={<Users size={24} className="text-blue-400" />}
           label="Teachers"
-          value={stats.data?.totalTeachers || 0}
+          value={stats.data?.totalTeachers ?? '—'}
         />
         <Kpi
           icon={<GraduationCap size={24} className="text-green-400" />}
           label="Students"
-          value={stats.data?.totalLearners || 0}
+          value={stats.data?.totalLearners ?? '—'}
         />
         <Kpi
           icon={<BookOpen size={24} className="text-purple-400" />}
           label="Lessons"
-          value={stats.data?.totalContent || 0}
+          value={stats.data?.totalContent ?? '—'}
         />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Students by Grade">
-          {Object.keys(byGrade).length === 0 ? (
+          {!learners.data ? (
+            <p className="text-purple-300">{learners.isLoading ? 'Loading…' : 'Not loaded.'}</p>
+          ) : Object.keys(byGrade).length === 0 ? (
             <p className="text-purple-300">No students enrolled.</p>
           ) : (
             Object.entries(byGrade).map(([grade, students]) => (

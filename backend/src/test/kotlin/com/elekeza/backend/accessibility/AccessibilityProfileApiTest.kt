@@ -45,7 +45,8 @@ class AccessibilityProfileApiTest : ApiTestSupport() {
 
         val out = putProfile(
             session, learner.id,
-            """{"settings":{"theme":"calm","textScale":1.4,"ttsEnabled":true,"ttsRate":0.9,"reducedMotion":true}}"""
+            """{"settings":{"theme":"calm","textScale":1.4,"ttsEnabled":true,"ttsRate":0.9,"reducedMotion":true,"textSize":"large","readableFont":true,"readingGuide":true,
+                "oneSectionAtATime":true,"stepByStepLessons":true,"fewerChoices":true,"breakReminders":true,"noRush":true,"rewards":false}}"""
         )
         assertThat(out.response.status).isEqualTo(200)
         assertThat(out.response.contentAsString).contains("calm")

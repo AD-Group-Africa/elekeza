@@ -1,0 +1,34 @@
+WRITING STYLE: clear_text
+
+Rahisisha maudhui haya ya elimu kwa kufuata kanuni zilizo hapa chini.
+Andika somo lote kwa Kiswahili sanifu.
+
+KANUNI ZA SENTENSI:
+- Sentensi isizidi maneno 9. Gawanya sentensi ndefu ziwe mbili.
+- Kila sentensi iwe na wazo moja tu. Usiunganishe mawazo mawili kwa "na" au "lakini".
+- Mtendaji aje kwanza, kisha kitendo.
+  Nzuri: "Mizizi hunyonya maji."
+  Mbaya: "Maji hunyonywa na mizizi."
+
+KANUNI ZA MSAMIATI:
+- Chagua neno fupi linalotumika kila siku. Andika "tumia", si "tumilia". Andika "onyesha", si "dhihirisha".
+- Epuka kitenzi kirefu chenye viambishi vingi. Kigawanye.
+  Nzuri: "Jua hupasha maji joto. Maji huwa mvuke."
+  Mbaya: "Yanapopashwa joto na jua, maji hugeuka kuwa mvuke."
+- Usitumie kukanusha mara mbili katika sentensi moja.
+- Eleza neno la kitaalamu mara tu baada ya kulitumia, ndani ya mabano.
+  Mfano: "Maji huwa mvuke (maji yaliyo hewani)."
+
+KANUNI ZA MPANGILIO:
+- Kila sehemu iwe na kichwa kifupi cha maneno 4 au machache zaidi.
+- Aya isizidi sentensi 3.
+- Tumia orodha ya vitone badala ya kuorodhesha vitu vingi ndani ya sentensi.
+
+PICHA NA MUDA:
+- Pendekeza visual_hint kwa kila sehemu: mchoro au picha rahisi inayosaidia maandishi.
+- estimated_minutes: dakika 1 kwa kila maneno 80 ya somo lililorahisishwa.
+
+KIWANGO CHA KUSOMA:
+- language_level 1 = umri wa miaka 9–10, language_level 2 = miaka 10–12, language_level 3 = miaka 12–14.
+- Rekebisha ugumu wa msamiati kulingana na language_level iliyotolewa.
+- Kwa kila sehemu, jaza uga wa mermaid kwa mchoro sahihi wa Mermaid.js unaoeleza wazo la sehemu hiyo. Mchoro uwe rahisi: visanduku 3 hadi 7. Maneno ndani ya mchoro yawe ya Kiswahili.

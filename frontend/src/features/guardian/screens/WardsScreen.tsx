@@ -2,24 +2,38 @@
 
 import Link from 'next/link';
 import { User } from 'lucide-react';
-import { EmptyState, LoadingState, PageHeader } from '@/components/ui';
+import { EmptyState, LoadError, LoadingState, PageHeader } from '@/components/ui';
 import { ROUTES } from '@/config/routes';
+import { useFamilyEnabled } from '@/features/billing/api';
 import { useWards } from '../api';
 
 export default function WardsScreen() {
-  const { data: children = [], isLoading } = useWards();
+  const { data: children = [], isLoading, isError, refetch } = useWards();
+  const familyEnabled = useFamilyEnabled();
 
   return (
     <div className="space-y-6">
       <PageHeader title="My Children" />
       {isLoading ? (
         <LoadingState />
+      ) : isError && children.length === 0 ? (
+        <LoadError what="your children" onRetry={refetch} />
       ) : children.length === 0 ? (
-        <EmptyState
-          icon={<User size={48} />}
-          title="No linked children yet."
-          description="Contact your school to link a learner to your account."
-        />
+        <>
+          <EmptyState
+            icon={<User size={48} />}
+            title="No linked children yet."
+            description="Contact your school to link a learner to your account."
+          />
+          {familyEnabled && (
+            <p className="text-center">
+              Learning without a school?{' '}
+              <Link href={ROUTES.familyPlan} className="font-semibold underline underline-offset-2">
+                Add your child yourself
+              </Link>
+            </p>
+          )}
+        </>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {children.map((child) => (

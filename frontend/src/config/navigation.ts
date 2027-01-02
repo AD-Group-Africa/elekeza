@@ -28,6 +28,7 @@ import {
   CalendarDays,
   Tablet,
   GraduationCap,
+  CreditCard,
 } from 'lucide-react';
 import { ShieldCheck } from 'lucide-react';
 import type { Role } from '@/lib/roles';
@@ -43,6 +44,8 @@ export interface NavItem {
   href: string;
   label: string;
   icon: Icon;
+  /** Shown only where the Family plan is switched on. */
+  familyPlan?: boolean;
 }
 
 export interface BottomNavItem {
@@ -90,6 +93,7 @@ const STUDENT: NavItem[] = [
 const GUARDIAN: NavItem[] = [
   { href: '/guardian', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/guardian/wards', label: 'My Child', icon: User },
+  { href: '/guardian/plan', label: 'Family plan', icon: CreditCard, familyPlan: true },
   { href: '/guardian/fees', label: 'Fees', icon: Wallet },
   { href: '/guardian/reports', label: 'Reports', icon: FileText },
   { href: '/guardian/schedule', label: 'Schedule', icon: Calendar },
@@ -108,9 +112,15 @@ const SCHOOL_ADMIN: NavItem[] = [
   { href: '/calendar', label: 'School Calendar', icon: CalendarDays },
   { href: '/admin/devices', label: 'Devices', icon: Tablet },
   { href: '/analytics', label: 'Engagement', icon: BarChart3 },
+  { href: '/school/payment', label: 'Subscription', icon: CreditCard },
 ];
 
-const PLATFORM_ADMIN: NavItem[] = [...SCHOOL_ADMIN, { href: '/super-admin', label: 'Platform', icon: Building2 }];
+const PLATFORM_ADMIN: NavItem[] = [
+  // the platform itself has no school plan to pay for
+  ...SCHOOL_ADMIN.filter((item) => item.href !== '/school/payment'),
+  { href: '/super-admin', label: 'Platform', icon: Building2 },
+  { href: '/super-admin/billing', label: 'Plans and payments', icon: CreditCard },
+];
 
 export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   TEACHER,
@@ -119,6 +129,15 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   SCHOOL_ADMIN,
   ADMIN: PLATFORM_ADMIN,
 };
+
+/** What a learner's menu keeps when "Fewer Choices" is on. Work set by a teacher must stay in it. */
+const FEWER_CHOICES = ['/student-home', '/student-lessons', '/assignments', '/student-exams', '/student-ai-tutor'];
+
+export function menuFor(role: Role, fewerChoices: boolean): NavItem[] {
+  const items = NAV_BY_ROLE[role];
+  if (role !== 'STUDENT' || !fewerChoices) return items;
+  return FEWER_CHOICES.flatMap((href) => items.filter((item) => item.href === href));
+}
 
 /** Shown to every signed-in role, below the role menu. */
 export const COMMON_NAV: NavItem[] = [

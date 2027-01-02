@@ -1,5 +1,10 @@
 package com.elekeza.backend.institution
 
+import com.elekeza.backend.auth.AuthService
+import com.elekeza.backend.auth.GeneratedEmailAddresses
+import com.elekeza.backend.auth.PasswordResetTokenRepository
+import com.elekeza.backend.auth.RefreshTokenRepository
+import com.elekeza.backend.auth.TemporaryPasswordService
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
@@ -7,12 +12,10 @@ import com.elekeza.backend.common.AuditLogService
 import com.elekeza.backend.common.EmailProvider
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
-import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
-import java.security.SecureRandom
-import java.util.Base64
+import java.time.Instant
 
 /**
  * School-level staff account management: create teachers/staff, deactivate or
@@ -30,7 +33,10 @@ import java.util.Base64
 class StaffManagementService(
     private val userRepository: UserRepository,
     private val institutionRepository: InstitutionRepository,
-    private val passwordEncoder: PasswordEncoder,
+    private val authService: AuthService,
+    private val temporaryPasswords: TemporaryPasswordService,
+    private val refreshTokenRepository: RefreshTokenRepository,
+    private val passwordResetTokenRepository: PasswordResetTokenRepository,
     private val emailProvider: EmailProvider,
     private val auditLogService: AuditLogService,
 ) {
@@ -53,6 +59,15 @@ class StaffManagementService(
         val phone: String? = null,
         /** Single-use setup password — populated ONLY in the create response. */
         val tempPassword: String? = null,
+    )
+
+    /** Shown once to the school; only the hash is stored. */
+    data class TemporaryPasswordView(
+        val userId: Long,
+        val name: String,
+        val email: String,
+        val tempPassword: String,
+        val expiresAt: Instant,
     )
 
     /** Roles a school administrator may grant via this service. Never ADMIN. */
@@ -94,14 +109,17 @@ class StaffManagementService(
         }
 
         // A single-use setup password is generated server-side and handed to
-        // the school for first login; the user must change it via the normal
-        // forgot/reset flow. It is never returned in list output.
-        val tempPassword = generateTempPassword()
+        // the school for first login; the user must replace it before using
+        // anything else. It is never returned in list output.
+        val issued = temporaryPasswords.issue()
+        val tempPassword = issued.raw
         val user = userRepository.save(
             User(
                 email = emailClean,
                 name = req.name.trim(),
-                password = passwordEncoder.encode(tempPassword),
+                password = issued.hash,
+                mustChangePassword = true,
+                tempPasswordExpiresAt = issued.expiresAt,
                 role = role,
                 institutionId = institutionId,
                 gender = req.gender?.uppercase()?.takeIf { it in setOf("MALE", "FEMALE") },
@@ -113,7 +131,7 @@ class StaffManagementService(
             "Welcome to ${institution.name} on Elekeza",
             "Hello ${user.name},\n\nYour ${institution.name} account is ready.\n" +
                 "Sign in at your school's Elekeza address with this one-time password: $tempPassword\n" +
-                "Please change it right away using 'Forgot password' after your first sign-in.\n"
+                "You will be asked to choose your own password when you first sign in.\n"
         )
         auditLogService.log(
             action = "STAFF_CREATED",
@@ -159,28 +177,87 @@ class StaffManagementService(
         return saved.toView()
     }
 
-    /** School-initiated password reset: issues the standard reset email. */
-    fun adminResetPassword(actor: User, institutionId: Long, userId: Long) {
-        requireInstitutionAccess(actor, institutionId)
-        val target = userRepository.findById(userId).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")
-        if (target.institutionId != institutionId || target.role == UserRole.ADMIN) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")
+    /**
+     * School-initiated reset by email: the same single-use link as "Forgot
+     * password", so the school never sees the new password. Returns false when
+     * the link could not be delivered.
+     */
+    fun adminResetPassword(actor: User, institutionId: Long, userId: Long): Boolean {
+        val target = requireTenantUser(actor, institutionId, userId)
+        if (GeneratedEmailAddresses.isGenerated(target.email)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "This account has no real email address. Give them a new temporary password instead."
+            )
         }
-        // Reuse the exact forgot-password machinery: single-use token emailed.
-        // The school cannot choose or see the new password.
-        emailProvider.send(
-            target.email,
-            "Password reset requested",
-            "Your school administrator requested a password reset for your Elekeza account. " +
-                "Use 'Forgot password' on the sign-in page to set a new password securely."
-        )
+        val sent = authService.sendPasswordResetLink(target)
         auditLogService.log(
             action = "STAFF_PASSWORD_RESET_REQUESTED",
             category = "ADMIN",
             userId = actor.id,
-            detail = "target=$userId email=${target.email}",
+            detail = "target=$userId",
+            success = sent,
         )
+        return sent
+    }
+
+    /**
+     * Replaces the password of a learner, guardian or teacher who cannot use
+     * email. The old password and every session stop working, and the person
+     * must choose their own password at the next sign-in.
+     *
+     * School admins are excluded for school-level actors: handing one admin
+     * another admin's password would allow silent impersonation.
+     */
+    fun issueTemporaryPassword(actor: User, institutionId: Long, userId: Long): TemporaryPasswordView {
+        val target = requireTenantUser(actor, institutionId, userId)
+        if (target.id == actor.id) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Use 'Change password' for your own account")
+        }
+        if (target.role == UserRole.SCHOOL_ADMIN && actor.role != UserRole.ADMIN) {
+            throw ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Another school admin's password can only be reset by email"
+            )
+        }
+        if (!target.active) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "This account is deactivated. Reactivate it first.")
+        }
+
+        val issued = temporaryPasswords.issue()
+        target.password = issued.hash
+        target.mustChangePassword = true
+        target.tempPasswordExpiresAt = issued.expiresAt
+        userRepository.save(target)
+        refreshTokenRepository.deleteByUser(target)
+        passwordResetTokenRepository.deleteByUserId(target.id)
+
+        auditLogService.log(
+            action = "TEMP_PASSWORD_ISSUED",
+            category = "ADMIN",
+            userId = actor.id,
+            detail = "target=$userId role=${target.role} institution=$institutionId",
+        )
+        // Tell the owner, so a reset they did not ask for is noticed.
+        if (!GeneratedEmailAddresses.isGenerated(target.email)) {
+            emailProvider.send(
+                target.email,
+                "Your Elekeza password was reset",
+                "Your school gave your Elekeza account a new temporary password. " +
+                    "If you did not ask for this, contact your school."
+            )
+        }
+        return TemporaryPasswordView(target.id, target.name, target.email, issued.raw, issued.expiresAt)
+    }
+
+    /** 404 for other tenants and platform admins, so neither is discoverable. */
+    private fun requireTenantUser(actor: User, institutionId: Long, userId: Long): User {
+        requireInstitutionAccess(actor, institutionId)
+        val target = userRepository.findById(userId).orElse(null)
+        if (target == null || target.institutionId != institutionId || target.role == UserRole.ADMIN) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")
+        }
+        return target
     }
 
     private fun parseRole(raw: String): UserRole {
@@ -202,10 +279,6 @@ class StaffManagementService(
             )
         }
     }
-
-    private fun generateTempPassword(): String =
-        Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(ByteArray(12).also { SecureRandom().nextBytes(it) }).take(14)
 
     private fun User.toView() = StaffView(
         id = id,

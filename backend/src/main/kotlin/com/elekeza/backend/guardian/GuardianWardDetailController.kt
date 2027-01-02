@@ -1,5 +1,7 @@
 package com.elekeza.backend.guardian
 
+import com.elekeza.backend.learner.newestFirst
+import com.elekeza.backend.learner.averageScore
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.learner.LearnerProfileRepository
@@ -31,7 +33,7 @@ class GuardianWardDetailController(
         val profile = learnerProfileRepo.findByUserId(learner.id)
         val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(learner.id)
         val completed = progress.filter { it.completed }
-        val avgScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else 0.0
+        val avgScore = completed.averageScore() ?: 0.0
 
         return ResponseEntity.ok(mapOf(
             "id" to learner.id,
@@ -44,7 +46,7 @@ class GuardianWardDetailController(
             "averageScore" to avgScore,
             // Latest *completed* activity — a pending row has no completedAt.
             "lastActive" to (progress.mapNotNull { it.completedAt }.maxOrNull()?.toString() ?: ""),
-            "recentQuizzes" to completed.takeLast(5).map { q ->
+            "recentQuizzes" to completed.newestFirst().take(5).map { q ->
                 mapOf(
                     "lessonId" to q.contentId,
                     "score" to (q.quizScore ?: 0.0),

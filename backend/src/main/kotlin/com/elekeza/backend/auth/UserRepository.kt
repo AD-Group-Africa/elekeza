@@ -11,6 +11,7 @@ interface UserRepository : JpaRepository<User, Long>, org.springframework.data.j
     fun existsByEmail(email: String): Boolean
     fun findByInstitutionIdAndRole(institutionId: Long, role: UserRole): List<User>
     fun findByRole(role: UserRole): List<User>
+    fun existsByRoleAndActiveTrue(role: UserRole): Boolean
 
     /** USSD lookup: the caller normalises the MSISDN to its last 9 digits first. */
     fun findByPhoneEndingWith(suffix: String): List<User>
@@ -34,6 +35,9 @@ interface UserRepository : JpaRepository<User, Long>, org.springframework.data.j
                u.phone = NULL,
                u.gender = NULL,
                u.password = :password,
+               u.totpSecret = NULL,
+               u.totpEnabled = FALSE,
+               u.totpLastStep = NULL,
                u.active = FALSE,
                u.updatedAt = :updatedAt
          WHERE u.id = :id

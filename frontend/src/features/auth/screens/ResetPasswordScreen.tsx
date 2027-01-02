@@ -14,14 +14,11 @@ import { getErrorMessage } from '@/lib/api';
 import { authApi } from '../api';
 import { AuthCard } from '../components/AuthCard';
 import { PasswordInput } from '../components/PasswordInput';
+import { PASSWORD_HINT, newPasswordProblem } from '../passwordRules';
 
 function validate(token: string, password: string, confirm: string): string | null {
   if (!token) return 'This password reset link is invalid or has expired. Please request a new one.';
-  if (password.length < 8) return 'Password must be at least 8 characters.';
-  if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password))
-    return 'Password must contain at least one letter and one number.';
-  if (password !== confirm) return 'The two passwords do not match.';
-  return null;
+  return newPasswordProblem(password, confirm);
 }
 
 function ResetPasswordForm() {
@@ -64,11 +61,7 @@ function ResetPasswordForm() {
               This link is missing its reset token. Please use the link from your reset email, or request a new one.
             </Alert>
           )}
-          <Field
-            id="new-password"
-            label="New password"
-            hint="At least 8 characters, with at least one letter and one number."
-          >
+          <Field id="new-password" label="New password" hint={PASSWORD_HINT}>
             <PasswordInput
               id="new-password"
               value={password}

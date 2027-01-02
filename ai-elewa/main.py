@@ -16,6 +16,7 @@ from endpoints.simplify import router as simplify_router
 from endpoints.quiz import router as quiz_router
 from endpoints.process import router as process_router
 from endpoints.tutor import router as tutor_router
+from endpoints.embed import router as embed_router
 from models.errors import ErrorResponse
 from utils.learner_messages import get_learner_message
 
@@ -57,12 +58,13 @@ async def ai_usage_headers(request: Request, call_next):
         response.headers["X-AI-Output-Tokens"] = str(acc.get("output_tokens", 0))
         response.headers["X-AI-Model"] = str(acc.get("model") or "")
         response.headers["X-AI-Provider"] = str(acc.get("provider") or "")
-        response.headers["X-AI-Fallback"] = "false"
+        response.headers["X-AI-Fallback"] = "true" if acc.get("fallback") else "false"
     return response
 app.include_router(process_router)
 app.include_router(simplify_router)
 app.include_router(quiz_router)
 app.include_router(tutor_router)
+app.include_router(embed_router)
 
 
 @app.exception_handler(RequestValidationError)

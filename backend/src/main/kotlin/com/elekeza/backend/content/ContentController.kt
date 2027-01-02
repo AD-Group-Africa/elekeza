@@ -29,6 +29,7 @@ class ContentController(
     private val objectMapper: ObjectMapper,
     private val accessGuard: ContentAccessGuard,
     private val storageProvider: StorageProvider,
+    private val subscriptions: com.elekeza.backend.billing.SubscriptionService,
     @Value("\${app.upload-dir:uploads}") private val uploadDirPath: String
 ) {
 
@@ -67,6 +68,7 @@ class ContentController(
         @RequestBody req: UploadTextRequest,
         @AuthenticationPrincipal user: User
     ): Map<String, Any> {
+        subscriptions.requireNewLessonsAllowed(user)
         if (req.text.isBlank()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Text is required")
 
         val title = req.title?.takeIf { it.isNotBlank() } ?: req.text.lines().firstOrNull { it.isNotBlank() }?.take(60)?.trim() ?: "Untitled"
@@ -126,6 +128,7 @@ class ContentController(
         @RequestParam(required = false) title: String?,
         @AuthenticationPrincipal user: User
     ): Map<String, Any> {
+        subscriptions.requireNewLessonsAllowed(user)
         // 1. Validate file size
         if (file.isEmpty) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "File is empty")
         if (file.size > MAX_FILE_SIZE) throw ResponseStatusException(

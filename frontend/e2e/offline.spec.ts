@@ -1,37 +1,15 @@
 import { test, expect } from '@playwright/test'
-import { LEARNER, login, offlineQueueCount } from './helpers'
+import { offlineQueueCount, openSeededQuiz } from './helpers'
 
 /**
  * Offline / low-connectivity E2E — proves the offline learning loop really
  * works: answers queue in IndexedDB while offline, show a visible offline
  * state, and flush to the server on reconnect with idempotency keys.
  *
- * Scope note: connectivity is lost MID-QUIZ (the realistic failure), not
- * mid-navigation. Reload-while-offline recovery is served by the PWA service
- * worker, which next-pwa registers only on PRODUCTION builds; this suite runs
- * the dev server by design, so SW-cache reload is covered by the production
- * build pipeline (see docs/RELEASE_CANDIDATE_REPORT.md — offline section).
+ * Connectivity is lost MID-QUIZ here. Opening pages with no connection needs
+ * the service worker, which runs only in a production build: see
+ * e2e-acceptance/running/offline.spec.ts.
  */
-
-async function openSeededQuiz(page: import('@playwright/test').Page) {
-  await login(page, LEARNER.email, LEARNER.password)
-  await expect(page).toHaveURL(/student-home/)
-  await page.getByRole('link', { name: /Continue learning/i }).first().click()
-  await expect(page).toHaveURL(/\/lesson\//)
-  const next = page.getByRole('button', { name: 'Next section' })
-  while (await next.isVisible().catch(() => false)) {
-    await next.click()
-    await page.waitForTimeout(150)
-  }
-  const practice = page.getByRole('link', { name: /Finish lesson and earn XP/i })
-  await expect(practice).toBeVisible({ timeout: 15_000 })
-  await practice.click()
-  await expect(page).toHaveURL(/\/quiz\//)
-  // The quiz must be fully interactive BEFORE we cut connectivity — a fetch
-  // that fails offline leaves "Quiz not found", which is correct behavior
-  // but not the scenario under test.
-  await expect(page.locator('button:has-text("A.")').first()).toBeVisible({ timeout: 30_000 })
-}
 
 test('offline learner: queue answers, see saved-offline state, reconnect and sync', async ({ page, context }) => {
   const consoleErrors: string[] = []

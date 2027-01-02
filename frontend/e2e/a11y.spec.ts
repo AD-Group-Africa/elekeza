@@ -51,6 +51,28 @@ test.describe('learner surfaces (WCAG 2.1 AA, automated)', () => {
     expect(violations, JSON.stringify(violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 3).map((n) => n.target) })), null, 2)).toEqual([])
   })
 
+  test('lesson and quiz pages', async ({ page }) => {
+    await login(page, LEARNER.email, LEARNER.password)
+    await page.goto('/student-lessons')
+    const href = await page.locator('main a[href^="/lesson/"]').first().getAttribute('href')
+    for (const path of [href!, href!.replace('/lesson/', '/quiz/')]) {
+      await page.goto(path)
+      await page.waitForLoadState('networkidle').catch(() => {})
+      const { violations } = await scan(page)
+      expect(violations, `${path} ${JSON.stringify(violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 3).map((n) => n.target) })), null, 2)}`).toEqual([])
+    }
+  })
+
+  test('settings page, every section open', async ({ page }) => {
+    await login(page, LEARNER.email, LEARNER.password)
+    await page.goto('/dashboard/settings')
+    for (const section of ['Reading', 'Appearance', 'Lessons and quizzes', 'Focus']) {
+      await page.getByRole('button', { name: new RegExp(section) }).click()
+    }
+    const { violations } = await scan(page)
+    expect(violations, JSON.stringify(violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 3).map((n) => n.target) })), null, 2)).toEqual([])
+  })
+
   test('exams page', async ({ page }) => {
     await login(page, LEARNER.email, LEARNER.password)
     await page.goto('/student-exams')

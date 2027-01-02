@@ -22,12 +22,18 @@ export const ROUTES = {
   login: '/login',
   register: '/register',
   forgotPassword: '/forgot-password',
+  // needs a session, so it is not in PUBLIC_PATHS even though it has no app menu
+  changePassword: '/change-password',
   schoolOnboarding: '/school/onboarding',
   settings: '/dashboard/settings',
   profile: '/dashboard/profile',
   lesson: (id: number | string) => `/lesson/${id}`,
+  studentLessons: '/student-lessons',
+  editLesson: (id: number | string) => `/teacher/lessons/${id}/edit`,
+  twoStep: '/dashboard/two-step',
   quiz: (lessonId: number | string) => `/quiz/${lessonId}`,
   quizReview: (quizId: number | string) => `/quiz/review/${quizId}`,
+  familyPlan: '/guardian/plan',
   ward: (id: number | string) => `/guardian/wards/${id}`,
   tutor: (lessonId?: number | string) => (lessonId ? `/student-ai-tutor?lessonId=${lessonId}` : '/student-ai-tutor'),
 } as const;
@@ -83,7 +89,7 @@ export const ROUTE_ACCESS: ReadonlyArray<readonly [path: string, roles: readonly
 
   ['/admin', SCHOOL_ADMINS],
   ['/school/import', SCHOOL_ADMINS],
-  ['/school/payment', SCHOOL_ADMINS],
+  ['/school/payment', ['SCHOOL_ADMIN']],
   ['/finance', SCHOOL_ADMINS],
   ['/analytics', SCHOOL_ADMINS],
   ['/super-admin', ['ADMIN']],

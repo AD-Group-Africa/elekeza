@@ -45,6 +45,9 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
   frontend-url: ${FRONTEND_URL}
   secure-cookies: ${SECURE_COOKIES:true}
+  privacy:
+    # Children's data: keep on for any deployment with real learners.
+    learner-consent-required: ${LEARNER_CONSENT_REQUIRED:true}
   institution:
     # New school registrations wait for platform-admin approval before their
     # school admin can sign in.

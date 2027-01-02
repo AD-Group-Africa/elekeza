@@ -12,6 +12,7 @@ import { Alert, Button, Card, Field, LoadingState, PageHeader, Select, TextInput
 import { useAuth } from '@/features/auth';
 import { getErrorMessage } from '@/lib/api';
 import { adminApi, adminKeys, type StaffMember } from '../api';
+import { TemporaryPasswordNotice, confirmTemporaryPassword } from '../components/TemporaryPasswordNotice';
 
 const ROLE_LABELS: Record<string, string> = {
   TEACHER: 'Teacher',
@@ -46,7 +47,7 @@ export default function StaffScreen() {
       setMessage({
         tone: 'success',
         text: res?.tempPassword
-          ? `Account created for ${name.trim()} (${email.trim()}). One-time password: ${res.tempPassword} — share it now; they change it after first sign-in.`
+          ? `Account created for ${name.trim()} (${email.trim()}). One-time password: ${res.tempPassword} — share it now; they choose their own when they first sign in.`
           : `Account created for ${name.trim()}. They will receive a one-time password by email.`,
       });
       setEmail('');
@@ -71,9 +72,19 @@ export default function StaffScreen() {
 
   const requestReset = useMutation({
     mutationFn: (row: StaffMember) => adminApi.requestStaffReset(institutionId!, row.id),
-    onSuccess: (_res, row) => setMessage({ tone: 'success', text: `Password reset notice sent to ${row.email}.` }),
-    onError: onError('Could not send the reset notice.'),
+    onSuccess: (_res, row) => setMessage({ tone: 'success', text: `Password reset link sent to ${row.email}.` }),
+    onError: onError('Could not send the reset link.'),
   });
+
+  const issuePassword = useMutation({
+    mutationFn: (row: StaffMember) => adminApi.issueTemporaryPassword(institutionId!, row.id),
+    onError: onError('Could not create a new password. Please try again.'),
+  });
+  /** Clears the last result so an old password never sits beside a new action. */
+  const startAction = () => {
+    setMessage(null);
+    issuePassword.reset();
+  };
 
   // While the session is still resolving, show a loading state — never the
   // "not linked" error, which is only true once the session has loaded.
@@ -99,7 +110,7 @@ export default function StaffScreen() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setMessage(null);
+            startAction();
             create.mutate();
           }}
           className="grid gap-4 sm:grid-cols-2"
@@ -143,11 +154,12 @@ export default function StaffScreen() {
           </div>
         </form>
         <p className="mt-3 text-xs text-purple-300/70">
-          The new staff member receives a one-time password and should change it at first sign-in.
+          The new staff member receives a one-time password and chooses their own at first sign-in.
         </p>
       </Card>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {issuePassword.data && <TemporaryPasswordNotice issued={issuePassword.data} />}
 
       <Card padding="lg" title="Current accounts">
         {staff.isError && <Alert tone="error">Could not load staff. Please refresh to try again.</Alert>}
@@ -182,7 +194,7 @@ export default function StaffScreen() {
                       <button
                         type="button"
                         onClick={() => {
-                          setMessage(null);
+                          startAction();
                           setActive.mutate({ row, active: !row.active });
                         }}
                         className="text-purple-300 underline hover:text-white"
@@ -193,13 +205,28 @@ export default function StaffScreen() {
                       <button
                         type="button"
                         onClick={() => {
-                          setMessage(null);
+                          startAction();
                           requestReset.mutate(row);
                         }}
                         className="text-purple-300 underline hover:text-white"
                       >
-                        Send reset
+                        Email reset link
                       </button>
+                      {/* The server refuses this for other school admins. */}
+                      {row.active && row.role !== 'SCHOOL_ADMIN' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!confirmTemporaryPassword(row.name)) return;
+                            startAction();
+                            issuePassword.mutate(row);
+                          }}
+                          className="text-purple-300 underline hover:text-white"
+                          data-testid={`staff-temp-password-${row.email}`}
+                        >
+                          New temporary password
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

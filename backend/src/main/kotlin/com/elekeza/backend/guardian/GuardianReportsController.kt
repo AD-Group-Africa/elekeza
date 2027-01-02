@@ -1,5 +1,7 @@
 package com.elekeza.backend.guardian
 
+import com.elekeza.backend.learner.newestFirst
+import com.elekeza.backend.learner.averageScore
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.learner.LessonProgressRepository
@@ -7,7 +9,6 @@ import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.*
-import java.time.LocalDate
 
 @RestController
 @RequestMapping("/api/guardian")
@@ -31,13 +32,14 @@ class GuardianReportsController(
             val learner = userRepo.findById(link.learnerId).orElse(null) ?: return@mapNotNull null
             val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(learner.id)
             val completed = progress.filter { it.completed }
-            val avgScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else 0.0
-            val lastActive = progress.firstOrNull()?.completedAt
+            val avgScore = completed.averageScore() ?: 0.0
+            // the last lesson finished; empty when none is. Never today's date in its place.
+            val lastActive = completed.newestFirst().firstOrNull()?.completedAt
 
             mapOf<String, Any>(
                 "id" to learner.id,
                 "title" to "Progress report — ${learner.name}",
-                "date" to (lastActive?.toLocalDate()?.toString() ?: LocalDate.now().toString()),
+                "date" to (lastActive?.toLocalDate()?.toString() ?: ""),
                 "wardName" to learner.name,
                 "lessonsCompleted" to completed.size,
                 "lessonsPending" to (progress.size - completed.size),

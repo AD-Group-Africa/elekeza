@@ -5,3 +5,6 @@ export const SETTINGS_STORAGE_KEY = 'elekeza-settings';
 
 /** last role colour family, so the pre-paint script can colour public pages and reloads. */
 export const ROLE_PALETTE_STORAGE_KEY = 'elekeza-role-palette';
+
+/** Settings changed here that the server does not have yet (features/accessibility/unsavedSettings). */
+export const UNSAVED_SETTINGS_KEY = 'elekeza-settings-unsaved';

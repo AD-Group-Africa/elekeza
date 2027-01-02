@@ -6,6 +6,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 
 /**
  * Gamification for the learner experience — computed on the fly from data the
@@ -46,7 +47,10 @@ class GamificationController(
         /** Consecutive learning days, see [LearningStreak]. */
         val streak: Int = 0,
         /** Full badge catalogue, earned first. */
-        val badges: List<Badge> = emptyList()
+        val badges: List<Badge> = emptyList(),
+        /** For the daily goal: lessons finished today, and lessons still to do. */
+        val completedToday: Int = 0,
+        val lessonsToDo: Int = 0,
     )
 
     private data class BadgeRule(
@@ -130,8 +134,12 @@ class GamificationController(
         val completed = progressRepo.findByUserIdAndCompleted(user.id, true)
         val lessons = completed.size
         val avg = progressRepo.avgQuizScore(user.id) ?: 0.0
-        val streak = LearningStreak.current(completed.mapNotNull { it.completedAt?.toLocalDate() })
+        val days = completed.mapNotNull { it.completedAt?.toLocalDate() }
+        val streak = LearningStreak.current(days)
         val points = quizzes * POINTS_PER_QUIZ + lessons * POINTS_PER_LESSON
-        return compute(points, quizzes, lessons, avg, streak)
+        return compute(points, quizzes, lessons, avg, streak).copy(
+            completedToday = days.count { it == LocalDate.now() },
+            lessonsToDo = progressRepo.findByUserIdAndCompleted(user.id, false).size,
+        )
     }
 }

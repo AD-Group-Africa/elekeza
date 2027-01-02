@@ -15,6 +15,10 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 import java.security.MessageDigest
 import java.time.OffsetDateTime
+import com.elekeza.backend.auth.dto.ChangePasswordRequest
+import com.elekeza.backend.common.SecurityEvent
+import com.elekeza.backend.common.SecurityEvents
+import com.elekeza.backend.privacy.LearnerConsentService
 import com.elekeza.backend.auth.dto.ForgotPasswordRequest
 import com.elekeza.backend.auth.dto.ResetPasswordRequest
 
@@ -25,13 +29,22 @@ class AuthController(
     private val jwtUtil: JwtUtil,
     private val refreshTokenRepository: RefreshTokenRepository,
     private val loginRateLimiter: LoginRateLimiter,
+    private val learnerConsentService: LearnerConsentService,
+    private val mfaService: MfaService,
+    private val securityEvents: SecurityEvents,
     @Value("\${jwt.refresh-expiration:604800000}") private val refreshExpirationMs: Long,
-    @Value("\${app.secure-cookies:false}") private val secureCookies: Boolean
+    @Value("\${app.secure-cookies:false}") private val secureCookies: Boolean,
+    @Value("\${app.billing.family-enabled:false}") private val familyEnabled: Boolean,
 ) {
 
     @PostMapping("/register")
     fun register(@RequestBody req: RegisterRequest, response: HttpServletResponse): ResponseEntity<Map<String, Any>> {
-        val user = authService.register(req)
+        // Only these two roles can ever come from the public form.
+        val parent = req.accountType == "GUARDIAN"
+        if (parent && !familyEnabled) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Parents get their account from the school for now")
+        }
+        val user = authService.register(req, if (parent) UserRole.GUARDIAN else UserRole.STUDENT)
         return issueTokensAndRespond(user, response, HttpStatus.CREATED)
     }
 
@@ -47,11 +60,41 @@ class AuthController(
         // whether the email exists.
         val key = "login:${req.email.lowercase().trim()}:${request.remoteAddr ?: "unknown"}"
         if (!loginRateLimiter.tryAcquire(key)) {
+            securityEvents.record(SecurityEvent.RATE_LIMITED, ip = request.remoteAddr)
             throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many login attempts. Please try again later.")
         }
-        val user = authService.login(req)
+        val user = try {
+            authService.login(req)
+        } catch (e: ResponseStatusException) {
+            if (e.statusCode == HttpStatus.UNAUTHORIZED) securityEvents.record(SecurityEvent.LOGIN_FAILED, ip = request.remoteAddr)
+            throw e
+        }
+        secondStepRefusal(user, req.code, request.remoteAddr)?.let { return it }
         return issueTokensAndRespond(user, response, HttpStatus.OK)
     }
+
+    /**
+     * Null when sign-in may finish. The `code` field tells the sign-in page to
+     * ask for a two-step code. Guesses are limited per account, whatever the IP.
+     */
+    private fun secondStepRefusal(user: User, code: String?, ip: String?): ResponseEntity<Map<String, Any>>? {
+        if (!user.totpEnabled) return null
+        if (!code.isNullOrBlank() && !loginRateLimiter.tryAcquire("mfa:${user.id}")) {
+            securityEvents.record(SecurityEvent.RATE_LIMITED, user.id, ip)
+            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again later.")
+        }
+        return when (mfaService.check(user.id, code)) {
+            MfaService.Check.NOT_NEEDED, MfaService.Check.OK -> null
+            MfaService.Check.CODE_MISSING -> refuse("Enter the code from your authenticator app.", "MFA_REQUIRED")
+            MfaService.Check.CODE_WRONG -> {
+                securityEvents.record(SecurityEvent.MFA_FAILED, user.id, ip)
+                refuse("That code is not correct. Wait for a new one and try again.", "MFA_INVALID")
+            }
+        }
+    }
+
+    private fun refuse(message: String, code: String): ResponseEntity<Map<String, Any>> =
+        ResponseEntity.status(HttpStatus.FORBIDDEN).body(mapOf<String, Any>("error" to message, "code" to code))
 
     @PostMapping("/refresh")
     fun refresh(request: HttpServletRequest, response: HttpServletResponse): ResponseEntity<Map<String, Any>> {
@@ -115,6 +158,22 @@ class AuthController(
         return ResponseEntity.ok(mapOf("message" to "Your password has been reset. You can now sign in with your new password."))
     }
 
+    @PostMapping("/change-password")
+    fun changePassword(
+        @RequestBody req: ChangePasswordRequest,
+        @AuthenticationPrincipal principal: User?,
+        response: HttpServletResponse
+    ): ResponseEntity<Map<String, Any>> {
+        val current = principal ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated")
+        if (!loginRateLimiter.tryAcquire("change:${current.id}")) {
+            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again later.")
+        }
+        val user = authService.changePassword(current.id, req.currentPassword, req.newPassword)
+        // End every other session, then keep this one signed in.
+        refreshTokenRepository.deleteByUser(user)
+        return issueTokensAndRespond(user, response, HttpStatus.OK)
+    }
+
     @GetMapping("/me")
     fun me(@AuthenticationPrincipal principal: User?): ResponseEntity<Map<String, Any>> {
         val user = principal ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated")
@@ -171,6 +230,8 @@ class AuthController(
             put("role", user.role.name)
             put("title", user.title)
             put("gender", user.gender ?: "")
+            put("mustChangePassword", user.mustChangePassword)
+            put("guardianConsentRequired", learnerConsentService.isBlocked(user))
             // Institution context the frontend needs for tenant-scoped calls
             // (e.g. CSV student import). Absent for platform-level admins.
             user.institutionId?.let { put("institutionId", it) }

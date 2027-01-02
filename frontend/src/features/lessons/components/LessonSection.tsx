@@ -4,14 +4,13 @@ import { useAccessibilitySettings, useTextToSpeech } from '@/features/accessibil
 import { sectionText, type LessonSection as Section } from '../api';
 
 /**
- * Per-section read-aloud button. Shown only when the learner turned on
- * read-aloud — either in this device's accessibility settings or in their
- * server-side "Listen to lessons" preference.
+ * Per-section read-aloud button, shown when the Listen setting is on (chosen in
+ * Settings or "How I learn", or a starting setting for the learner).
  */
-function ListenButton({ text, label, serverTts }: { text: string; label: string; serverTts: boolean }) {
+function ListenButton({ text, label }: { text: string; label: string }) {
   const { speak, stop, isSpeaking } = useTextToSpeech({ rate: 0.9 });
   const { settings } = useAccessibilitySettings();
-  if (!(settings.textToSpeech || settings.readTextAloud || serverTts)) return null;
+  if (!settings.readTextAloud) return null;
   return (
     <button
       type="button"
@@ -31,14 +30,12 @@ export function LessonSection({
   index,
   total,
   showPosition,
-  serverTts,
 }: {
   section: Section;
   index: number;
   total: number;
   /** Shows "Section N of M" (reading mode). */
   showPosition: boolean;
-  serverTts: boolean;
 }) {
   const bodyText = sectionText(section.body);
   const heading = section.heading?.trim();
@@ -55,11 +52,7 @@ export function LessonSection({
           {heading}
         </h2>
       )}
-      <ListenButton
-        text={`${heading ? heading + '. ' : ''}${bodyText}`}
-        label={heading || `Section ${index + 1}`}
-        serverTts={serverTts}
-      />
+      <ListenButton text={`${heading ? heading + '. ' : ''}${bodyText}`} label={heading || `Section ${index + 1}`} />
       <div className="whitespace-pre-line leading-relaxed text-purple-200">{bodyText}</div>
       {showPosition && (
         <p className="mt-3 text-xs text-purple-300">

@@ -116,7 +116,8 @@ See [ARCHITECTURE §5](../architecture/ARCHITECTURE.md) for the schema map, migr
 - Next.js App Router; route groups `(app)` and `(public)`; domain code under `src/features/<domain>/`.
 - One HTTP client in `src/lib/api/`; TanStack Query for server state.
 - Learner accessibility: `useAccessibilitySettings`, `AccessibilityToolbar`, calm and high-contrast themes, text scaling, read-aloud via the browser speech API, keyboard-operable `Elekeza Assist`.
-- Offline: `next-pwa` service worker with NetworkFirst caches for lessons, quiz start, progress, notifications and learner preferences; offline quiz answers queue in IndexedDB and sync on reconnect. Offline reload from the production service worker was not verified in this pass.
+- Offline: `public/sw.js`, our own service worker, registered in production builds by `providers/OfflineSupport.tsx`. It replaced `next-pwa`, which was never registered by the App Router and whose URL patterns matched nothing. `lib/deviceData.ts` empties the learner data at sign-in and sign-out. Queued quiz answers carry the user id and are sent only by that user.
+- Android: `android/` is a frame around the website; `android-shell/` holds its start and error pages; `SpeechBridge.java` gives it read-aloud, which Android's in-app browser lacks.
 - Mobile: responsive layouts; Capacitor 8 shell in `frontend/android/` (not built or device-tested in this pass).
 
 ## 6. Testing and verification
@@ -160,12 +161,12 @@ Test rules: a page load, a button, a mock response or a bare 200 is not proof of
 1. **No platform-admin MFA.** Admin accounts use password plus CSRF-protected session only.
 2. **No central security-event log or alerting.** Application and audit logs exist; nothing aggregates or alerts on them.
 3. **Rate limits are in-process.** A second backend instance needs Redis or gateway limits. Redis is provisioned but unused.
-4. **Two high npm advisories remain in dev-only `parse5` via `jsdom`** and need a jsdom major upgrade. `npm audit fix` on 2026-12-30 cleared all production dependency findings (including axios, tar, es-toolkit and minimatch). The legacy `next-pwa` 5.6 layer still works but is a candidate for replacement.
-5. **Offline preference-write sync and production offline reload are unverified.** Quiz answer queue and sync are covered by the browser suite.
+4. **Two high npm advisories remain in dev-only `parse5` via `jsdom`** and need a jsdom major upgrade. `npm audit fix` on 2026-12-30 cleared all production dependency findings (including axios, tar, es-toolkit and minimatch).
+5. **Offline changes to settings are not verified.** Offline reading, quizzes and answer sync are covered by the browser suites.
 6. **Kiswahili is partial.** A dictionary toggle exists; the interface is not fully translated.
 7. **Real accessibility validation is outstanding.** Automated axe checks cover tested surfaces; no keyboard-only, screen-reader or learner/specialist validation was done.
 8. **USSD is an internal contract only.** No provider adapter exists; sessions are stateless by design.
-9. **Android build and device test were not run.** The Capacitor shell is configured, not verified.
+9. **No physical-device test.** The Android test app is built and used on an emulator in `acceptance.yml`.
 10. **A provider API key is present in older Git history.** The current tree has no secret, but the key must be rotated by its owner. History was not rewritten.
 11. **Analytics screens** use persisted rows, but a full check that every chart excludes demo data was not done in this pass.
 12. **Data export scope** covers the listed entities only; uploaded files, AI adaptation cache rows and audit rows are not in the export.

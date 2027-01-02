@@ -15,8 +15,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "android/**",
     "public/sw.js",
-    "public/workbox-*.js",
-    "public/fallback-*.js",
     "generate-icons.cjs",
     "next-env.d.ts",
   ]),

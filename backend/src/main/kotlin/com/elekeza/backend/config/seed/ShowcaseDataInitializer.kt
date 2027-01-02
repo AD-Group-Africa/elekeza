@@ -64,7 +64,7 @@ class ShowcaseDataInitializer(
         log.info("Seeding showcase data (SHOWCASE_SEED=1)...")
 
         // V2 seeds institution id=1; reuse it, otherwise create one.
-        val school = institutionRepo.findById(1L).orElseGet {
+        val school = institutionRepo.findAll().firstOrNull() ?: run {
             institutionRepo.save(Institution(name = "Sunrise Inclusive Academy", type = "SCHOOL", county = "Nairobi", country = "Kenya"))
         }
         val instId = school.id

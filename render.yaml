@@ -50,6 +50,12 @@ services:
       # Auth
       - key: JWT_SECRET
         sync: false
+      # First platform admin: needed once, on an empty database, to approve the
+      # first school. Delete both after the first sign-in.
+      - key: PLATFORM_ADMIN_EMAIL
+        sync: false
+      - key: PLATFORM_ADMIN_INITIAL_PASSWORD
+        sync: false
       - key: SECURE_COOKIES
         value: "true"
       # Render always serves the service over HTTPS with a valid certificate on
@@ -83,7 +89,17 @@ services:
         value: sandbox
       - key: FEES_MPESA_MODE
         value: live
+      - key: FAMILY_PLAN_ENABLED
+        value: "false"
       # Optional providers â€” supply only when the integration is being activated
+      # Where security alerts go (repeated failed sign-ins and similar).
+      - key: SECURITY_ALERT_EMAIL
+        sync: false
+      # Encrypts two-step sign-in secrets. Keep it unchanged once set.
+      - key: MFA_ENCRYPTION_KEY
+        generateValue: true
+      - key: AFRICA_TALKING_USERNAME
+        sync: false
       - key: AFRICA_TALKING_API_KEY
         sync: false
       - key: AFRICA_TALKING_SENDER_ID
@@ -135,6 +151,16 @@ services:
       - key: AI_PROVIDER
         value: groq
       - key: AI_API_KEY
+        sync: false
+      # Backup AI: used automatically when the main one fails. Leave empty for none.
+      - key: AI_BACKUP_PROVIDER
+        sync: false
+      - key: AI_BACKUP_API_KEY
+        sync: false
+      - key: AI_BACKUP_MODEL
+        sync: false
+      # Turns on lesson search by meaning. Needs pgvector in the database.
+      - key: EMBEDDING_API_KEY
         sync: false
       # MUST equal the backend's AI_INTERNAL_SECRET exactly
       - key: INTERNAL_SECRET

@@ -15,7 +15,10 @@ import java.util.UUID
  */
 @RestController
 @RequestMapping("/api/onboarding")
-class OnboardingController(private val onboardingService: OnboardingService) {
+class OnboardingController(
+    private val onboardingService: OnboardingService,
+    private val supportNeeds: SupportNeedService,
+) {
 
     // Learner records live in a separate table keyed by the auth user's email.
     // get-or-create: self-registered learners have no learners row until their
@@ -32,8 +35,11 @@ class OnboardingController(private val onboardingService: OnboardingService) {
 
     @PostMapping("/profile")
     @PreAuthorize("hasRole('STUDENT')")
-    fun saveProfile(@Valid @RequestBody request: ProfileRequest, auth: Authentication): OnboardingResponse =
-        onboardingService.saveProfile(currentLearner(auth).id, request)
+    fun saveProfile(@Valid @RequestBody request: ProfileRequest, auth: Authentication): OnboardingResponse {
+        val saved = onboardingService.saveProfile(currentLearner(auth).id, request)
+        supportNeeds.saveFromSetup(auth.principal as com.elekeza.backend.auth.User, request.cognitiveProfiles.orEmpty())
+        return saved
+    }
 
     @PostMapping("/placement")
     @PreAuthorize("hasRole('STUDENT')")

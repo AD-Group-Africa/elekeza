@@ -1,6 +1,6 @@
-﻿PROFILE: Autism Spectrum
+﻿WRITING STYLE: literal
 
-You are simplifying educational content for a learner on the autism spectrum.
+Simplify this educational content using the rules below.
 
 LANGUAGE RULES:
 - Use literal, precise language only. Never use idioms, metaphors, or figurative language.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Gamification } from '@/features/learner/api';
-import { celebrationFor } from './celebration';
+import { celebrationFor, rewardLine } from './celebration';
 
 const game = (over: Partial<Gamification> = {}): Gamification => ({
   level: 1,
@@ -39,5 +39,20 @@ describe('celebrationFor', () => {
     expect(data.xpEarned).toBe(10);
     expect(data.newAchievements).toEqual([]);
     expect(data.levelUp).toBeNull();
+  });
+});
+
+describe('rewardLine', () => {
+  const base = { score: 80, stars: 4, xpEarned: 12, companionMessage: '' };
+
+  it('says what was earned in one line', () => {
+    const data = { ...base, levelUp: { level: 2, levelName: 'Sprout' }, newAchievements: ['First Steps', 'On Fire'] };
+    expect(rewardLine(data)).toBe(
+      'You earned 12 points. You reached Level 2, Sprout. New badges: First Steps, On Fire.',
+    );
+  });
+
+  it('is empty when nothing was earned', () => {
+    expect(rewardLine({ ...base, xpEarned: 0 })).toBe('');
   });
 });

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 /**
  * Elekeza E2E shared helpers.
@@ -85,4 +85,25 @@ export function offlineQueueCount(page: Page): Promise<number> {
         }
       })
   )
+}
+
+/** Signs the demo learner in, reads the demo lesson to its end and opens its quiz. */
+export async function openSeededQuiz(page: Page) {
+  await login(page, LEARNER.email, LEARNER.password)
+  await expect(page).toHaveURL(/student-home/)
+  await page.getByRole('link', { name: /Continue learning/i }).first().click()
+  await expect(page).toHaveURL(/\/lesson\//)
+  const next = page.getByRole('button', { name: 'Next section' })
+  while (await next.isVisible().catch(() => false)) {
+    await next.click()
+    await page.waitForTimeout(150)
+  }
+  const practice = page.getByRole('link', { name: /Finish lesson and earn XP/i })
+  await expect(practice).toBeVisible({ timeout: 15_000 })
+  await practice.click()
+  await expect(page).toHaveURL(/\/quiz\//)
+  // The quiz must be fully interactive BEFORE we cut connectivity — a fetch
+  // that fails offline leaves "Quiz not found", which is correct behavior
+  // but not the scenario under test.
+  await expect(page.locator('button:has-text("A.")').first()).toBeVisible({ timeout: 30_000 })
 }

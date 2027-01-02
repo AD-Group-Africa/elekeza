@@ -6,7 +6,7 @@
 
 services:
   postgres:
-      image: postgres:16-alpine
+      image: pgvector/pgvector:pg16
       restart: unless-stopped
       environment:
         POSTGRES_DB: ${DB_NAME}
@@ -92,10 +92,15 @@ services:
       MPESA_ENVIRONMENT: ${MPESA_ENVIRONMENT:-production}
       # Finance gateway mode: mock|live. Live requires the Daraja vars above.
       FEES_MPESA_MODE: ${FEES_MPESA_MODE:-mock}
+      FAMILY_PLAN_ENABLED: ${FAMILY_PLAN_ENABLED:-false}
       MPESA_CALLBACK_URL: ${MPESA_CALLBACK_URL}
       # Demo seed gate (V2__seed_demo.sql): keep FALSE on internet-facing hosts.
       DEMO_SEED_ENABLED: ${DEMO_SEED_ENABLED:-FALSE}
       FRONTEND_URL: ${FRONTEND_URL}
+      SECURITY_ALERT_EMAIL: ${SECURITY_ALERT_EMAIL:-}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
+      PLATFORM_ADMIN_INITIAL_PASSWORD: ${PLATFORM_ADMIN_INITIAL_PASSWORD:-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       SENTRY_DSN: ${SENTRY_DSN_BACKEND}
     depends_on:
@@ -127,6 +132,12 @@ services:
     environment:
       AI_PROVIDER: ${AI_PROVIDER}
       AI_API_KEY: ${AI_API_KEY}
+      AI_BACKUP_PROVIDER: ${AI_BACKUP_PROVIDER:-}
+      AI_BACKUP_API_KEY: ${AI_BACKUP_API_KEY:-}
+      AI_BACKUP_MODEL: ${AI_BACKUP_MODEL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
       INTERNAL_SECRET: ${AI_INTERNAL_SECRET}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}

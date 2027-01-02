@@ -30,6 +30,10 @@ import java.util.UUID
  *    what a guardian consenting to erasure is asking for. The school's records
  *    stay; the person becomes unidentifiable.
  *
+ *  * **What describes the person is destroyed too** — support needs, preferences,
+ *    staff notes, messages and the free text in school records. See
+ *    [PersonalDataEraser] for the exact list and what it leaves.
+ *
  * This is a defensible technical position, not a legal ruling. A Kenyan
  * data-protection review may require more (e.g. actual deletion of academic
  * rows after a retention window) — see docs/engineering/ENGINEERING.md and
@@ -43,6 +47,7 @@ class AccountErasureService(
     private val passwordResetTokenRepository: PasswordResetTokenRepository,
     private val consentRepository: ConsentRepository,
     private val erasureLogRepository: ErasureLogRepository,
+    private val personalDataEraser: PersonalDataEraser,
     private val passwordEncoder: PasswordEncoder,
     private val auditLogService: AuditLogService
 ) {
@@ -58,24 +63,29 @@ class AccountErasureService(
         val consentsWithdrawn: Int,
         /** Refresh tokens deleted. Erasure also deactivates the account, so an
          *  unexpired access cookie stops authenticating on its next request. */
-        val refreshTokensDeleted: Int
+        val refreshTokensDeleted: Int,
+        /** Rows deleted or blanked by [PersonalDataEraser]. */
+        val personalRecordsRemoved: Int
     )
 
     @Transactional
     fun erase(target: User, actorId: Long?, reason: String): ErasureResult {
         if (target.email.startsWith(ERASED_EMAIL_PREFIX)) {
             // Idempotent: erasing an already-erased account is not an error and
-            // must not overwrite the original evidence row.
+            // must not overwrite the original evidence row. The personal data is
+            // swept again, which also completes erasures made before the sweep existed.
+            val removed = personalDataEraser.eraseFor(target.id)
             erasureLogRepository.save(
                 ErasureLog(
                     userId = target.id,
                     actorId = actorId,
                     reason = reason.trim().take(255).ifEmpty { "ALREADY_ERASED" },
                     completedAt = Instant.now(),
-                    alreadyErased = true
+                    alreadyErased = true,
+                    personalRecordsRemoved = removed
                 )
             )
-            return ErasureResult(target.id, alreadyErased = true, 0, 0, 0)
+            return ErasureResult(target.id, alreadyErased = true, 0, 0, 0, removed)
         }
 
         val now = Instant.now()
@@ -93,7 +103,10 @@ class AccountErasureService(
         refreshTokenRepository.deleteByUser(target)
         passwordResetTokenRepository.deleteByUserId(target.id)
 
-        // 4. Scrub identity. A random password is written so even an accidental
+        // 4. Remove what other tables say about this person.
+        val personalRecordsRemoved = personalDataEraser.eraseFor(target.id)
+
+        // 5. Scrub identity. A random password is written so even an accidental
         //    reactivation cannot be logged into with a known/blank secret.
         userRepository.anonymize(
             id = target.id,
@@ -111,7 +124,8 @@ class AccountErasureService(
                 requestedAt = now,
                 completedAt = Instant.now(),
                 linksRevoked = linksRevoked,
-                consentsWithdrawn = consentsWithdrawn
+                consentsWithdrawn = consentsWithdrawn,
+                personalRecordsRemoved = personalRecordsRemoved
             )
         )
 
@@ -120,7 +134,7 @@ class AccountErasureService(
             category = "PRIVACY",
             userId = actorId,
             detail = "targetUserId=${target.id} linksRevoked=$linksRevoked consentsWithdrawn=$consentsWithdrawn " +
-                "refreshTokensRevoked=$tokensBefore"
+                "refreshTokensRevoked=$tokensBefore personalRecordsRemoved=$personalRecordsRemoved"
         )
 
         return ErasureResult(
@@ -128,7 +142,8 @@ class AccountErasureService(
             alreadyErased = false,
             linksRevoked = linksRevoked,
             consentsWithdrawn = consentsWithdrawn,
-            refreshTokensDeleted = tokensBefore.toInt()
+            refreshTokensDeleted = tokensBefore.toInt(),
+            personalRecordsRemoved = personalRecordsRemoved
         )
     }
 

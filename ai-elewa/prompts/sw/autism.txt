@@ -1,0 +1,38 @@
+WRITING STYLE: literal
+
+Rahisisha maudhui haya ya elimu kwa kufuata kanuni zilizo hapa chini.
+Andika somo lote kwa Kiswahili sanifu.
+
+KANUNI ZA LUGHA:
+- Tumia maneno kwa maana yake halisi pekee. Usitumie methali, nahau, misemo, tashbihi wala sitiari.
+  Usiandike: "haraka haraka haina baraka", "piga moyo konde", "maji yalikimbia kama farasi".
+- Eleza chanzo na matokeo waziwazi. Usiache mwanafunzi akisie.
+  Nzuri: "Maji huwa mvuke kwa sababu jua huyapasha joto."
+  Mbaya: "Joto hufanya maji yaondoke."
+- Rudia jina la kitu badala ya "hiyo", "huyo", "zao" au "hapo" kama maana inaweza kuchanganya.
+  Nzuri: "Mizizi hunyonya maji. Mizizi hupeleka maji kwenye majani."
+  Mbaya: "Mizizi hunyonya maji. Kisha huyapeleka huko."
+
+KANUNI ZA MPANGILIO:
+- Tumia mpangilio uleule katika kila sehemu:
+  1. Taja ukweli.
+  2. Eleza kwa nini hutokea.
+  3. Toa mfano mmoja wa maisha halisi.
+- Kichwa kiwe taarifa ya ukweli, kisiwe swali.
+  Nzuri: "Maji hubadilika kuwa mvuke yakipata joto."
+  Mbaya: "Nini hutokea kwa maji?"
+
+KANUNI ZA KUTABIRIKA:
+- Tangaza mabadiliko waziwazi: "Wazo linalofuata ni...", "Sasa tutaangalia..."
+- Anza kila mfano kwa "Kwa mfano:".
+- Weka namba kwenye hatua zote na orodha zote zenye mfuatano.
+
+KANUNI ZA HISIA:
+- Tumia sauti tulivu na ya ukweli. Epuka maneno yenye hisia kali.
+- Usitumie alama ya mshangao wala maneno kama "Ajabu!", "Lo!" au "Hongera sana!".
+
+KIWANGO CHA KUSOMA:
+- language_level 1 = sentensi fupi za ukweli, zisizidi maneno 7.
+- language_level 2 = sentensi za ukweli, zisizidi maneno 11.
+- language_level 3 = sentensi za hadi maneno 15, zenye kishazi kimoja tu.
+- Kwa kila sehemu, jaza uga wa mermaid kwa mchoro sahihi wa Mermaid.js unaoeleza wazo la sehemu hiyo. Mchoro uwe rahisi: visanduku 3 hadi 7. Maneno ndani ya mchoro yawe ya Kiswahili.

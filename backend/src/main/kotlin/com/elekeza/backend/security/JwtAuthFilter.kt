@@ -31,6 +31,7 @@ class JwtAuthFilter(
         response: HttpServletResponse,
         chain: FilterChain
     ) {
+        var passwordChangeRequired = false
         val token = resolveToken(request)
         if (token != null && jwtUtil.validateToken(token)) {
             runCatching {
@@ -44,11 +45,27 @@ class JwtAuthFilter(
                         listOf(SimpleGrantedAuthority("ROLE_${user.role.name}"))
                     )
                     SecurityContextHolder.getContext().authentication = auth
+                    passwordChangeRequired = user.mustChangePassword
                 }
             }
         }
+        // A temporary password is known to someone else, so it opens nothing but
+        // the auth endpoints until its owner replaces it. Enforced here rather
+        // than in the UI so a direct API call cannot skip it.
+        if (passwordChangeRequired && isBlockedUntilPasswordChange(request.requestURI)) {
+            SecurityContextHolder.clearContext()
+            response.status = HttpServletResponse.SC_FORBIDDEN
+            response.contentType = "application/json"
+            response.writer.write(
+                "{\"error\":\"Choose your own password to continue.\",\"code\":\"PASSWORD_CHANGE_REQUIRED\"}"
+            )
+            return
+        }
         chain.doFilter(request, response)
     }
+
+    private fun isBlockedUntilPasswordChange(path: String): Boolean =
+        path.startsWith("/api/") && !path.startsWith("/api/auth/")
 
     private fun resolveToken(request: HttpServletRequest): String? {
         val bearer = request.getHeader("Authorization")

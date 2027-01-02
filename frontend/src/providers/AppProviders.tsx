@@ -3,8 +3,18 @@
 import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/features/auth';
-import { AccessibilitySettingsProvider, AccountThemeSync, ReadingGuide, RolePaletteSync } from '@/features/accessibility';
+import {
+  AccessibilitySettingsProvider,
+  AccountSettingsSync,
+  ReadingGuide,
+  RolePaletteSync,
+} from '@/features/accessibility';
 import { getErrorStatus } from '@/lib/api';
+import { installNativeSpeech } from '@/features/accessibility/nativeSpeech';
+import { OfflineSupport } from './OfflineSupport';
+
+// before any screen asks whether this device can read aloud
+installNativeSpeech();
 
 function createQueryClient() {
   return new QueryClient({
@@ -13,6 +23,10 @@ function createQueryClient() {
         // Data is per-user and changes slowly; avoid surprise refetches while
         // learners are reading, but never serve hours-old numbers.
         staleTime: 30_000,
+        // Always ask, even without internet: the copy kept on the device can
+        // answer (public/sw.js), and a page that fails says so instead of waiting.
+        networkMode: 'always',
+        refetchOnReconnect: true,
         refetchOnWindowFocus: false,
         // Retry once for network blips and server errors; a 4xx (forbidden,
         // not found, invalid) will not succeed on retry, so show it at once.
@@ -33,7 +47,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <AuthProvider>
         <AccessibilitySettingsProvider>
           <RolePaletteSync />
-          <AccountThemeSync />
+          <AccountSettingsSync />
+          <OfflineSupport />
           {children}
           <ReadingGuide />
         </AccessibilitySettingsProvider>

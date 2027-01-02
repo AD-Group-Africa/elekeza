@@ -8,7 +8,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
-import { ButtonLink, Card, LoadingState, PageHeader } from '@/components/ui';
+import { ButtonLink, Card, LoadError, LoadingState, PageHeader } from '@/components/ui';
 import { useAuth } from '@/features/auth';
 import { adminApi, adminKeys } from '../api';
 
@@ -24,6 +24,7 @@ export default function EngagementScreen() {
   if (authLoading || summary.isLoading) return <LoadingState label="Loading engagement data…" />;
 
   const data = summary.data;
+  if (summary.isError && !data) return <LoadError what="the engagement data" onRetry={summary.refetch} />;
   if (!data) {
     return (
       <div className="space-y-6">

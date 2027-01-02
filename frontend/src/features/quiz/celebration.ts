@@ -25,3 +25,13 @@ export function celebrationFor(score: number, after: Gamification, before?: Gami
           : 'Well done for finishing — that is how learning grows!',
   };
 }
+
+/** The same news in one calm line, for learners who keep the screen still or use the calm theme. */
+export function rewardLine(data: CelebrationData): string {
+  const parts: string[] = [];
+  if (data.xpEarned > 0) parts.push(`You earned ${data.xpEarned} points.`);
+  if (data.levelUp) parts.push(`You reached Level ${data.levelUp.level}, ${data.levelUp.levelName}.`);
+  const badges = data.newAchievements ?? [];
+  if (badges.length > 0) parts.push(`New badge${badges.length > 1 ? 's' : ''}: ${badges.join(', ')}.`);
+  return parts.join(' ');
+}

@@ -53,6 +53,8 @@ export default function TeacherMessagesScreen() {
       <MessageThread
         messages={thread.data ?? []}
         loading={thread.isLoading}
+        failed={thread.isError}
+        onRetry={thread.refetch}
         emptyText="No messages from guardians yet."
         fallbackSender="Guardian"
         renderAction={(m) =>

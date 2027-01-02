@@ -16,18 +16,11 @@ import {
   TextInput,
 } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api';
+import { SUPPORT_NEEDS, supportNeedLabel } from '@/lib/supportNeeds';
 import { PasswordInput } from '@/features/auth/components/PasswordInput';
 import { teacherApi, teacherKeys, useStudents, type NewStudent } from '../api';
 import { StudentSupportPanel } from '../components/StudentSupportPanel';
 import { LearnerRecord } from '@/features/learners/components/LearnerRecord';
-
-const SNE_LABEL: Record<string, string> = {
-  NONE: 'None',
-  DYSLEXIA: 'Dyslexia',
-  ADHD: 'ADHD',
-  AUTISM: 'Autism',
-  INTELLECTUAL: 'Intellectual disability',
-};
 
 const EMPTY_STUDENT: NewStudent = { email: '', fullName: '', password: '', sneType: 'NONE' };
 
@@ -107,17 +100,17 @@ export default function StudentsScreen() {
                 minLength={8}
               />
             </Field>
-            <Field id="new-student-sne" label="Special needs (SNE)">
+            <Field id="new-student-sne" label="Support need">
               <Select
                 id="new-student-sne"
                 value={form.sneType}
                 onChange={(e) => setForm({ ...form, sneType: e.target.value })}
               >
-                <option value="NONE">No SNE</option>
-                <option value="DYSLEXIA">Dyslexia</option>
-                <option value="ADHD">ADHD</option>
-                <option value="AUTISM">Autism</option>
-                <option value="INTELLECTUAL">Intellectual Disability</option>
+                {SUPPORT_NEEDS.map((need) => (
+                  <option key={need.value} value={need.value}>
+                    {need.label}
+                  </option>
+                ))}
               </Select>
             </Field>
             <div className="sm:col-span-2">
@@ -179,7 +172,7 @@ export default function StudentsScreen() {
                         <td className="py-3">{s.name}</td>
                         <td className="py-3 text-purple-300">{s.email}</td>
                         <td className="py-3">
-                          <Badge tone="accent">{SNE_LABEL[s.sneType || 'NONE'] ?? s.sneType}</Badge>
+                          <Badge tone="accent">{supportNeedLabel(s.sneType)}</Badge>
                         </td>
                         <td className="py-3">
                           <button
@@ -201,7 +194,7 @@ export default function StudentsScreen() {
                                 <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-purple-300">
                                   School record
                                 </h3>
-                                <LearnerRecord learnerId={s.id} />
+                                <LearnerRecord learnerId={s.id} learnerName={s.name} />
                               </div>
                             </div>
                           </td>

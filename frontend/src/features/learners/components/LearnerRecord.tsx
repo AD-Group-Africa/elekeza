@@ -11,6 +11,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Field, LoadingState, Select, TextInput } from '@/components/ui';
 import { useAuth } from '@/features/auth';
 import GuardianLinksPanel from '@/features/admin/components/GuardianLinksPanel';
+import LearnerConsentPanel from '@/features/admin/components/LearnerConsentPanel';
+import LearnerPasswordPanel from '@/features/admin/components/LearnerPasswordPanel';
 import { adminKeys } from '@/features/admin/api';
 import { attendanceApi } from '@/features/attendance/api';
 import { curriculumApi, curriculumKeys } from '@/features/curriculum/api';
@@ -18,6 +20,7 @@ import { CompetencyList } from '@/features/curriculum/components/CompetencyList'
 import { teacherApi, teacherKeys } from '@/features/teacher/api';
 import { getErrorMessage } from '@/lib/api';
 import { isSchoolAdmin } from '@/lib/roles';
+import { SupportNeedPanel } from './SupportNeedPanel';
 import { formatDate } from '@/lib/format';
 
 const RELATIONSHIPS = [
@@ -37,7 +40,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export function LearnerRecord({ learnerId }: { learnerId: number }) {
+export function LearnerRecord({ learnerId, learnerName }: { learnerId: number; learnerName: string }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const progress = useQuery({
@@ -63,6 +66,7 @@ export function LearnerRecord({ learnerId }: { learnerId: number }) {
       setGuardianEmail('');
       if (user?.institutionId) {
         await queryClient.invalidateQueries({ queryKey: adminKeys.guardianLinks(user.institutionId, learnerId) });
+        await queryClient.invalidateQueries({ queryKey: adminKeys.learnerConsents(user.institutionId) });
       }
     },
     onError: (err) =>
@@ -113,7 +117,10 @@ export function LearnerRecord({ learnerId }: { learnerId: number }) {
         </Card>
       )}
 
+      <SupportNeedPanel learnerId={learnerId} />
+      <LearnerConsentPanel learnerId={learnerId} />
       {isSchoolAdmin(user?.role) && <GuardianLinksPanel learnerId={learnerId} />}
+      {isSchoolAdmin(user?.role) && <LearnerPasswordPanel learnerId={learnerId} learnerName={learnerName} />}
 
       <Card title="Link a guardian">
         <form

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Calendar, ClipboardCheck, HeartHandshake, TrendingUp } from 'lucide-react';
 import { Alert, Card, LoadingState, PageHeader } from '@/components/ui';
+import { supportNeedLabel } from '@/lib/supportNeeds';
 import { getErrorStatus } from '@/lib/api';
 import { useAuth } from '@/features/auth';
 import GuardianLinksPanel from '@/features/admin/components/GuardianLinksPanel';
@@ -80,7 +81,7 @@ export default function WardDetailScreen() {
             <h1 className="text-2xl font-bold">{w.name}</h1>
             <p className="text-fg-muted">{RELATIONSHIP_LINE[w.relationship ?? ''] ?? 'Your learner'}</p>
             {w.sneType && w.sneType !== 'NONE' && (
-              <p className="mt-0.5 text-xs text-fg-muted">Learning profile: {w.sneType}</p>
+              <p className="mt-0.5 text-xs text-fg-muted">Support need: {supportNeedLabel(w.sneType)}</p>
             )}
           </div>
         </div>

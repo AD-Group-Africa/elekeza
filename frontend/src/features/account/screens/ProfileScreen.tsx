@@ -5,6 +5,7 @@ import { User, Mail, Shield, Clock, Settings, Activity } from 'lucide-react';
 import { Alert, LoadingState } from '@/components/ui';
 import { openAssist } from '@/components/layout/ElekezaAssist';
 import { useAuth } from '@/features/auth';
+import { ROUTES } from '@/config/routes';
 import { roleHome, roleLabel } from '@/lib/roles';
 
 const QUICK_ACTION = 'bg-white/5 p-3 rounded text-purple-200 hover:bg-white/10 transition text-center';
@@ -86,10 +87,14 @@ export default function ProfileScreen() {
           <Link href="/dashboard/settings" className={QUICK_ACTION}>
             Settings
           </Link>
-          {/* Password changes go through the emailed reset link. */}
-          <Link href="/forgot-password" className={QUICK_ACTION}>
+          <Link href="/change-password" className={QUICK_ACTION}>
             Change Password
           </Link>
+          {profile.role === 'ADMIN' && (
+            <Link href={ROUTES.twoStep} className={QUICK_ACTION}>
+              Two-step Sign-in
+            </Link>
+          )}
           <button type="button" onClick={openAssist} className={QUICK_ACTION}>
             Help
           </button>

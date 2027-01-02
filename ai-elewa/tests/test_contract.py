@@ -21,6 +21,7 @@ from models.requests import (
     SimplifyTextRequest,
 )
 from models.responses import QuizResponse, AdaptiveResponse
+from utils.style_names import style_label
 from pipeline.stage1_profile import build_system_prompt, PROFILE_FILES
 
 SNE_PROFILES = ["dyslexia", "adhd", "autism", "intellectual_disability"]
@@ -79,16 +80,16 @@ class TestNeutralProfilePrompt:
         prompt = build_system_prompt(_context("none"))
         assert prompt.strip()
         # Neutral markers from prompts/none.txt — general clarity only.
-        assert "no declared" in prompt
         assert "general clarity guidelines" in prompt
-        # The neutral profile must flow through as the active profile.
-        assert "Profile: none" in prompt
+        # The neutral profile must flow through as the standard style.
+        assert "Writing Style: standard" in prompt
 
     @pytest.mark.parametrize("profile", SNE_PROFILES)
     def test_sne_profile_prompts_still_build(self, profile):
         prompt = build_system_prompt(_context(profile))
         assert prompt.strip()
-        assert f"Profile: {profile}" in prompt
+        # The provider sees the style name, never the profile.
+        assert f"Writing Style: {style_label(profile)}" in prompt
 
 
 class TestQuizResponseParsing:

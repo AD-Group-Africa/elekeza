@@ -40,7 +40,8 @@ export default function ForgotPasswordScreen() {
         <div className="space-y-3 text-center text-purple-200" role="status">
           <p>Check your email for a password reset link.</p>
           <p className="text-sm text-purple-300/70">
-            Did not receive it? Check your spam folder, or ask your school administrator to help.
+            Did not receive it? Check your spam folder. If your school gave you your sign-in email, ask your school for
+            a new temporary password instead.
           </p>
           <Link href="/login" className="text-sm text-purple-300 underline">
             Back to sign in

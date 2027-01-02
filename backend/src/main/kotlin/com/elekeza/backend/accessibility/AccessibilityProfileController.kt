@@ -3,6 +3,8 @@ package com.elekeza.backend.accessibility
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
+import com.elekeza.backend.learner.LearnerProfileRepository
+import com.elekeza.backend.learner.SupportNeedService
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.http.HttpStatus
@@ -27,6 +29,7 @@ class AccessibilityProfileService(
     private val userRepository: UserRepository,
     private val guardianLinkRepository: com.elekeza.backend.institution.GuardianLinkRepository,
     private val objectMapper: ObjectMapper,
+    private val learnerProfiles: LearnerProfileRepository,
 ) {
     data class SettingsRequest(val settings: Map<String, Any>)
 
@@ -34,7 +37,12 @@ class AccessibilityProfileService(
         requireReadAccess(actor, userId)
         val profile = profileRepository.findByUserId(userId)
         val settings: JsonNode = profile?.let { objectMapper.readTree(it.settings) } ?: objectMapper.createObjectNode()
-        return mapOf("userId" to userId, "settings" to settings)
+        return mapOf(
+            "userId" to userId,
+            // Only what someone chose. The starting settings follow from supportStyle.
+            "settings" to settings,
+            "supportStyle" to SupportNeedService.styleOf(learnerProfiles.findByUserId(userId)?.sneType),
+        )
     }
 
     fun updateProfile(actor: User, userId: Long, req: SettingsRequest): Map<String, Any> {

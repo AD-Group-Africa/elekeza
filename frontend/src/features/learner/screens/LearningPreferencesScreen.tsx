@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlignLeft, Check, Contrast, Eye, Lightbulb, MessageSquareText, Sparkles, Type, Volume2 } from 'lucide-react';
+import { AlignLeft, Check, Contrast, MessageSquareText, Sparkles, Type, Volume2 } from 'lucide-react';
 import { Alert, Card, LoadingState, Switch } from '@/components/ui';
+import { useChangeSettings } from '@/features/accessibility';
+import { fromPreferences } from '@/features/accessibility/settings';
 import { getErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { learnerApi, learnerKeys, useLearnerPreferences, type PreferenceMap } from '../api';
@@ -35,9 +37,8 @@ const GROUPS: ChoiceGroup[] = [
     description: 'Choose how much content you see at once.',
     icon: AlignLeft,
     choices: [
-      { value: 'COMPACT', label: 'More at once', hint: 'Fits more on the screen' },
       { value: 'STANDARD', label: 'Balanced', hint: 'The standard layout' },
-      { value: 'SPACIOUS', label: 'Roomier', hint: 'One idea at a time, with space to breathe' },
+      { value: 'SPACIOUS', label: 'Roomier', hint: 'Lessons open spaced out, one idea at a time' },
     ],
   },
   {
@@ -73,33 +74,15 @@ const GROUPS: ChoiceGroup[] = [
       { value: 'DETAILED', label: 'Detailed', hint: 'Fuller explanations, going deeper' },
     ],
   },
-  {
-    key: 'exampleFrequency',
-    title: 'Examples',
-    description: 'How many worked examples you would like.',
-    icon: Lightbulb,
-    choices: [
-      { value: 'LOW', label: 'A few', hint: 'Just enough to get going' },
-      { value: 'MEDIUM', label: 'Some', hint: 'A comfortable number' },
-      { value: 'HIGH', label: 'Plenty', hint: 'An example after every idea' },
-    ],
-  },
 ];
 
 const TOGGLES: {
-  key: 'visualSupport' | 'readAloud';
+  key: 'readAloud';
   title: string;
   description: string;
   icon: Icon;
   whenOn: string;
 }[] = [
-  {
-    key: 'visualSupport',
-    title: 'Visual support',
-    description: 'Show ideas with pictures, diagrams and structure.',
-    icon: Eye,
-    whenOn: 'Lessons use visual structure and emphasis.',
-  },
   {
     key: 'readAloud',
     title: 'Listen to lessons',
@@ -135,15 +118,13 @@ function ChoiceButtons({
             className={cn(
               'rounded-xl border px-4 py-2 text-left text-sm transition',
               active
-                ? 'border-purple-400 bg-purple-600/60 font-medium text-white'
+                ? 'border-purple-400 bg-purple-600 font-medium text-white'
                 : 'border-purple-300/10 bg-white/5 text-purple-200 hover:bg-white/10',
             )}
           >
             <span className="block">{choice.label}</span>
             {choice.hint && (
-              <span className={cn('block text-xs', active ? 'text-purple-100' : 'text-purple-300/70')}>
-                {choice.hint}
-              </span>
+              <span className={cn('block text-xs', active ? 'text-white' : 'text-purple-300/70')}>{choice.hint}</span>
             )}
           </button>
         );
@@ -156,6 +137,7 @@ export default function LearningPreferencesScreen() {
   const queryClient = useQueryClient();
   const prefsQuery = useLearnerPreferences();
   const [savedKey, setSavedKey] = useState<string | null>(null);
+  const changeSettings = useChangeSettings();
 
   const save = useMutation({
     mutationFn: ({ key, value }: { key: string; value: string }) => learnerApi.setPreference(key, value),
@@ -171,7 +153,12 @@ export default function LearningPreferencesScreen() {
 
   const prefs = prefsQuery.data;
   const sourceOf = (key: string) => SOURCE_LABEL[prefs[key]?.source || 'SYSTEM'] ?? SOURCE_LABEL.SYSTEM;
-  const choose = (key: string, value: string) => save.mutate({ key, value });
+  const choose = (key: string, value: string) => {
+    save.mutate({ key, value });
+    // Text size, contrast, listening and step-by-step are also settings: apply them now.
+    const changes = fromPreferences({ [key]: { value, source: 'EXPLICIT' } });
+    if (Object.keys(changes).length > 0) changeSettings(changes);
+  };
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -209,7 +196,7 @@ export default function LearningPreferencesScreen() {
               </h2>
               <p className="mt-0.5 text-sm text-purple-300/80">{group.description}</p>
             </div>
-            <span className="whitespace-nowrap pt-1 text-[11px] text-purple-300/70">{sourceOf(group.key)}</span>
+            <span className="whitespace-nowrap pt-1 text-xs text-purple-300/70">{sourceOf(group.key)}</span>
           </div>
           <ChoiceButtons
             group={group}
@@ -240,7 +227,7 @@ export default function LearningPreferencesScreen() {
                   <div>
                     <p className="text-sm font-medium text-purple-100">{toggle.title}</p>
                     <p className="text-xs text-purple-300/80">{on ? toggle.whenOn : toggle.description}</p>
-                    <p className="mt-0.5 text-[11px] text-purple-300/60">{sourceOf(toggle.key)}</p>
+                    <p className="mt-0.5 text-xs text-purple-300/60">{sourceOf(toggle.key)}</p>
                   </div>
                 </div>
                 <Switch

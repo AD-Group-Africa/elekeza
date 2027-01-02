@@ -56,6 +56,29 @@ export interface AdaptedLesson {
   originalAvailable: boolean;
 }
 
+/** The parts of a lesson a teacher can correct. `correct` is a position in `options`, from 0. */
+export interface LessonEdit {
+  title: string;
+  sections: Array<{ heading: string; body: string }>;
+  keyTerms: Array<{ term: string; definition: string }>;
+  questions: Array<{ text: string; options: string[]; correct: number; explanation: string }>;
+}
+
+/** GET/PUT /api/content/lessons/{id}/edit */
+export interface EditableLesson {
+  id: number;
+  lesson: LessonEdit;
+  /** True once a learner has opened the quiz; its questions then stay as they are. */
+  quizLocked: boolean;
+}
+
+/** GET /api/content/search */
+export interface LessonSearchResults {
+  results: Array<{ lessonId: number; title: string; snippet: string }>;
+  /** False when the server matched words instead of meaning. */
+  byMeaning: boolean;
+}
+
 export type AdaptationCode = 'original' | 'clearer' | 'step_by_step' | 'spaced' | 'detailed';
 
 export const ADAPTATIONS: Array<{ code: AdaptationCode; label: string; hint: string }> = [
@@ -65,8 +88,26 @@ export const ADAPTATIONS: Array<{ code: AdaptationCode; label: string; hint: str
   { code: 'detailed', label: 'More detail', hint: 'The full lesson, well organised' },
 ];
 
+/** The version a lesson opens in: the learner's own style first, then their settings. null = as written. */
+export function startingVersion(
+  preferences: Record<string, { value: string; source: string } | undefined>,
+  stepByStepLessons: boolean,
+): AdaptationCode | null {
+  const chosen = (key: string) => (preferences[key]?.source === 'SYSTEM' ? undefined : preferences[key]?.value);
+  const style = chosen('explanationStyle');
+  if (style === 'DETAILED') return 'detailed';
+  if (style === 'EXAMPLE_FIRST') return 'clearer';
+  if (stepByStepLessons) return 'step_by_step';
+  if (chosen('density') === 'SPACIOUS') return 'spaced';
+  return null;
+}
+
 export const lessonsApi = {
   get: (id: string | number) => apiClient.get<Lesson>(`/content/lessons/${id}`).then((r) => r.data),
+  search: (q: string) => apiClient.get<LessonSearchResults>('/content/search', { params: { q } }).then((r) => r.data),
+  getEdit: (id: string | number) => apiClient.get<EditableLesson>(`/content/lessons/${id}/edit`).then((r) => r.data),
+  saveEdit: (id: string | number, lesson: LessonEdit) =>
+    apiClient.put<EditableLesson>(`/content/lessons/${id}/edit`, lesson).then((r) => r.data),
   list: () => apiClient.get<LessonListItem[]>('/content/list').then((r) => r.data),
   adapted: (id: string | number, code: AdaptationCode) =>
     apiClient.get<AdaptedLesson>(`/content/lessons/${id}/adapted`, { params: { code } }).then((r) => r.data),
@@ -87,6 +128,7 @@ export const lessonsApi = {
 
 export const lessonKeys = {
   detail: (id: string | number) => ['lessons', 'detail', String(id)] as const,
+  edit: (id: string | number) => ['lessons', 'edit', String(id)] as const,
   list: ['lessons', 'list'] as const,
   adapted: (id: string | number, code: string) => ['lessons', 'adapted', String(id), code] as const,
   assignments: ['lessons', 'assignments'] as const,

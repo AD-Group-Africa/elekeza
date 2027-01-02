@@ -1,10 +1,12 @@
 ﻿package com.elekeza.backend.common
 
+import com.elekeza.backend.auth.User
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.BadCredentialsException
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
@@ -17,7 +19,7 @@ import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
 @RestControllerAdvice
-class GlobalExceptionHandler {
+class GlobalExceptionHandler(private val securityEvents: SecurityEvents) {
 
     private val log = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
 
@@ -42,9 +44,12 @@ class GlobalExceptionHandler {
             .body(mapOf("error" to "Invalid email or password"))
 
     @ExceptionHandler(AccessDeniedException::class)
-    fun handleAccessDenied(ex: AccessDeniedException): ResponseEntity<*> =
-        ResponseEntity.status(HttpStatus.FORBIDDEN)
+    fun handleAccessDenied(ex: AccessDeniedException): ResponseEntity<*> {
+        val user = SecurityContextHolder.getContext().authentication?.principal as? User
+        securityEvents.record(SecurityEvent.ACCESS_DENIED, user?.id)
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
             .body(mapOf("error" to "You don't have permission to access this resource"))
+    }
 
     // Controllers use raw SecurityException for cross-tenant ownership denials;
     // translate to a proper 403 instead of falling through to the 500 catch-all.

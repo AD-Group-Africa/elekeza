@@ -122,14 +122,37 @@ app:
     # PENDING_APPROVAL and their school admin cannot sign in until a platform
     # ADMIN approves the school.
     approval-required: ${INSTITUTION_APPROVAL_REQUIRED:false}
+  billing:
+    # The Family plan: parent sign-up, adding a child and the home lesson library.
+    # Leave false until teachers have checked enough lessons for the library.
+    family-enabled: ${FAMILY_PLAN_ENABLED:false}
   secure-cookies: ${SECURE_COOKIES:true}
+  lesson-search:
+    # 0 to 1. Higher shows fewer, closer matches. Tune it on real lessons.
+    min-similarity: ${LESSON_SEARCH_MIN_SIMILARITY:0.45}
+  # Encrypts two-step sign-in secrets. Falls back to JWT_SECRET when blank.
+  mfa-encryption-key: ${MFA_ENCRYPTION_KEY:}
   security:
+    # Email address for security alerts. Blank = log lines only.
+    alert-email: ${SECURITY_ALERT_EMAIL:}
     # Emit Strict-Transport-Security. Leave FALSE until the host is a verified
     # HTTPS origin: browsers honour the header for a year and refuse plain HTTP
     # afterwards, so enabling it early can lock users out of a domain that is
     # not yet TLS-ready. Staging/production set HSTS_ENABLED=true once HTTPS has
     # been confirmed (see docs/deployment/SECURITY_REMEDIATION_REPORT_2026-11-20.md).
     hsts-enabled: ${HSTS_ENABLED:false}
+  privacy:
+    # When true, learners cannot use learning features until a linked guardian
+    # has consented. Off for local development; on in application-prod.yaml.
+    learner-consent-required: ${LEARNER_CONSENT_REQUIRED:false}
+  # An unused temporary password (import, new staff, school reset) stops working after this.
+  temp-password-ttl-days: ${TEMP_PASSWORD_TTL_DAYS:14}
+  # First platform admin on an empty database (PlatformAdminBootstrap). Remove
+  # both variables from the host after the first sign-in.
+  platform-admin:
+    email: ${PLATFORM_ADMIN_EMAIL:}
+    initial-password: ${PLATFORM_ADMIN_INITIAL_PASSWORD:}
+    name: ${PLATFORM_ADMIN_NAME:Platform Administrator}
   login-rate-limit:
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
     window-seconds: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:60}

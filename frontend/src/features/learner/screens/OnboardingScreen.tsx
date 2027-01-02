@@ -23,10 +23,11 @@ const AGE_GROUPS = [
 
 const SUPPORT_PROFILES = [
   { value: 'none', label: 'No additional support needed' },
-  { value: 'dyslexia', label: 'Reading support (dyslexia-friendly text)' },
-  { value: 'adhd', label: 'Focus support (shorter sections, movement breaks)' },
-  { value: 'autism', label: 'Predictable layout, reduced stimulation' },
-  { value: 'intellectual_disability', label: 'Simplified language, guided steps' },
+  { value: 'dyslexia', label: 'Reading support: clear letters and a Listen button' },
+  { value: 'adhd', label: 'Focus support: one part at a time and break reminders' },
+  { value: 'autism', label: 'Calm screen: quiet colours and nothing moving' },
+  { value: 'intellectual_disability', label: 'Simple words, bigger text and small steps' },
+  { value: 'dyscalculia', label: 'Number support: lessons as numbered steps, no rush' },
 ];
 
 const LANGUAGES = [
@@ -88,7 +89,8 @@ export default function OnboardingScreen() {
         });
       }
       await learnerApi.completeOnboarding();
-      router.push('/student-home');
+      // A full load, so the screen is set up again with the support just chosen.
+      window.location.assign('/student-home');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not save your profile. Please try again.'));
     } finally {

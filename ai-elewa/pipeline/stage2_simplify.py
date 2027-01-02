@@ -5,6 +5,7 @@ from pydantic import ValidationError
 import config
 from ai_client import complete
 from models.requests import LearnerContext
+from utils.language import language_rules
 from models.responses import LessonJSON
 from models.errors import AIServiceError, ErrorResponse, ERROR_SCHEMA_INVALID
 
@@ -35,7 +36,7 @@ text before or after. The JSON must exactly match this schema:
     }
   ],
   "estimated_minutes": integer,
-  "profile": "string — active profile name",
+  "profile": "string — active writing style name",
   "stage_flags": {
     "verification_triggered": false,
     "correction_applied": false,
@@ -47,7 +48,7 @@ Rules:
 - sections must contain at least 1 item
 - key_terms may be an empty list if no terms apply
 - estimated_minutes must be a positive integer
-- profile must reflect the learner's cognitive profile(s)
+- profile must be the writing style named in the system prompt
 - stage_flags must always be present with all three boolean fields set to false
   (they will be updated by later pipeline stages)
 """
@@ -83,7 +84,7 @@ CONTENT TO SIMPLIFY:
 """
 
     raw_response = await complete(
-        system_prompt=system_prompt,
+        system_prompt=system_prompt + language_rules(raw_text),
         user_prompt=user_prompt,
         model=config.STAGE2_MODEL,
         temperature=config.TEMPERATURE_SIMPLIFY,

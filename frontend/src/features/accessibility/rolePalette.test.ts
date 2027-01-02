@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROLE_PALETTE_STORAGE_KEY } from '@/lib/storageKeys';
-import { resolveTheme, themeSettings } from './AccessibilitySettingsProvider';
+import { defaultSettings, resolveTheme, themeSettings } from './settings';
 import {
   DEFAULT_ROLE_PALETTE,
   applyRolePalette,
@@ -56,7 +56,11 @@ describe('stored role palette', () => {
 });
 
 describe('resolveTheme', () => {
-  it('defaults to dark', () => {
+  it('is light unless something else is chosen', () => {
+    expect(resolveTheme(defaultSettings)).toBe('light');
+  });
+
+  it('uses dark when light is turned off', () => {
     expect(resolveTheme({ calmMode: false, lightTheme: false })).toBe('dark');
   });
 

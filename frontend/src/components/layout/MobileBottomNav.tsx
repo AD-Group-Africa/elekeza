@@ -22,7 +22,7 @@ export function MobileBottomNav({ role, onOpenMenu }: { role: string; onOpenMenu
       {items.map((item) => {
         const active = !item.action && pathname === item.href;
         const cls = cn(
-          'flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium',
+          'flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium',
           active ? 'bg-purple-600/40 text-white' : 'text-purple-200 hover:bg-white/10',
         );
         const content = (

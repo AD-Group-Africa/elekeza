@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import SubscriptionPaymentScreen from '@/features/finance/screens/SubscriptionPaymentScreen';
+import SchoolPlanScreen from '@/features/billing/screens/SchoolPlanScreen';
 
-export const metadata: Metadata = { title: 'School subscription' };
+export const metadata: Metadata = { title: 'Subscription' };
 
 export default function Page() {
-  return <SubscriptionPaymentScreen />;
+  return <SchoolPlanScreen />;
 }

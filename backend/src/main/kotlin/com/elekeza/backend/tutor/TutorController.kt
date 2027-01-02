@@ -18,11 +18,22 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/tutor")
 @PreAuthorize("hasRole('STUDENT')")
-class TutorController(private val tutorService: TutorService) {
+class TutorController(
+    private val tutorService: TutorService,
+    private val subscriptions: com.elekeza.backend.billing.SubscriptionService,
+) {
 
     @PostMapping
-    fun ask(@AuthenticationPrincipal student: User, @RequestBody req: TutorRequest): ResponseEntity<TutorResponse> =
-        ResponseEntity.ok(tutorService.handle(student, req))
+    fun ask(@AuthenticationPrincipal student: User, @RequestBody req: TutorRequest): ResponseEntity<TutorResponse> {
+        // A school covers its own learners. At home, the tutor is part of the Family plan.
+        if (subscriptions.familyEnabled && student.institutionId == null && !subscriptions.childMayStartLessons(student.id)) {
+            throw org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.PAYMENT_REQUIRED,
+                "The tutor is part of the Family plan. Ask your parent to renew it."
+            )
+        }
+        return ResponseEntity.ok(tutorService.handle(student, req))
+    }
 
     /** Honest capability signal for the UI ("AI-powered" vs "built-in helper"). */
     @GetMapping("/status")

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component
 @Profile("dev")
 @Order(1) // Always before ShowcaseDataInitializer so base accounts (and their documented passwords) are created first
 class DataInitializer(
+    private val institutionRepo: com.elekeza.backend.institution.InstitutionRepository,
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
     private val learnerProfileRepo: LearnerProfileRepository,
@@ -42,8 +43,12 @@ class DataInitializer(
     override fun run(vararg args: String?) {
         log.info("Seeding demo data (dev profile)...")
 
+        // The school comes first: PostgreSQL refuses an exam for a school that does not exist.
+        val school = institutionRepo.findAll().firstOrNull()
+            ?: institutionRepo.save(com.elekeza.backend.institution.Institution(name = "Sunrise Inclusive Academy"))
+
         val teacher = createUserIfAbsent("teacher@elekeza.app", "teacher123", "Alice Mwalimu", UserRole.TEACHER)
-        teacher.institutionId = 1L
+        teacher.institutionId = school.id
         userRepository.save(teacher)
 
         // School administrator for the SAME institution as the demo teacher and
@@ -73,10 +78,11 @@ class DataInitializer(
 
         // Guardian relationships: role GUARDIAN + relationship label. One learner,
         // multiple authorized adults (parent / older sibling / caregiver).
-        val guardianLink = GuardianLink(guardianId = parent.id, learnerId = student.id, relationship = "PARENT")
-        guardianLinkRepository.save(guardianLink)
-        guardianLinkRepository.save(GuardianLink(guardianId = sibling.id, learnerId = student.id, relationship = "OLDER_SIBLING"))
-        guardianLinkRepository.save(GuardianLink(guardianId = caregiver.id, learnerId = student.id, relationship = "CAREGIVER"))
+        // Checked first, because a lasting database keeps them between starts.
+        for ((adult, bond) in listOf(parent to "PARENT", sibling to "OLDER_SIBLING", caregiver to "CAREGIVER")) {
+            if (guardianLinkRepository.findByGuardianId(adult.id).none { it.learnerId == student.id })
+                guardianLinkRepository.save(GuardianLink(guardianId = adult.id, learnerId = student.id, relationship = bond))
+        }
 
         // Learner profile for student
         if (learnerProfileRepo.findByUserId(student.id) == null) {

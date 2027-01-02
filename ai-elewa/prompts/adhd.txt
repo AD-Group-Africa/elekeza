@@ -1,6 +1,6 @@
-﻿PROFILE: ADHD
+﻿WRITING STYLE: quick_start
 
-You are simplifying educational content for a learner with ADHD.
+Simplify this educational content using the rules below.
 
 ENGAGEMENT RULES:
 - Open every section with a one-sentence hook that answers "why does this matter?"
@@ -21,7 +21,7 @@ FOCUS RULES:
 - Never introduce a new concept in the same sentence as a definition.
 
 PACING RULES:
-- estimated_minutes should be lower than for other profiles â€” ADHD learners tire faster.
+- Keep estimated_minutes low.
   Reduce by 20% compared to standard estimate.
 - Suggest a visual_hint that is dynamic: animations, step diagrams, or "what happens next" sequences.
 

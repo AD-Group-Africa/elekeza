@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, EmptyState, LoadingState, PageHeader } from '@/components/ui';
+import { Button, EmptyState, LoadError, LoadingState, PageHeader } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { notificationKeys, notificationsApi, safeLink, type Notification } from '../api';
@@ -16,7 +16,12 @@ const TYPE_ICON: Record<string, string> = {
 export default function NotificationsScreen() {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { data: notifications = [], isLoading } = useQuery({
+  const {
+    data: notifications = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: notificationKeys.list,
     queryFn: notificationsApi.list,
   });
@@ -59,6 +64,8 @@ export default function NotificationsScreen() {
 
       {isLoading ? (
         <LoadingState />
+      ) : isError && notifications.length === 0 ? (
+        <LoadError what="your notifications" onRetry={refetch} />
       ) : notifications.length === 0 ? (
         <EmptyState
           icon={<span className="text-5xl">📭</span>}

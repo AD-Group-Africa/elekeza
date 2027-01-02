@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Elekeza test app</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Elekeza test app</h1>
+      <p id="problem" class="problem" role="alert" hidden></p>
+      <form id="form">
+        <label for="address">Address of the Elekeza server</label>
+        <input
+          id="address"
+          inputmode="url"
+          autocapitalize="none"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="192.168.1.25:3000"
+          required
+        />
+        <p class="hint">Use the address of the laptop running Elekeza, on the same Wi-Fi, or a website address.</p>
+        <button type="submit">Open Elekeza</button>
+      </form>
+    </main>
+    <script>
+      var field = document.getElementById('address');
+      var problem = document.getElementById('problem');
+
+      // "192.168.1.25" -> "http://192.168.1.25:3000", "pilot.example.org" -> "https://pilot.example.org"
+      function fullAddress(typed) {
+        var text = typed.trim().replace(/\/+$/, '');
+        var onWifi = /^(\d{1,3}(\.\d{1,3}){3}|localhost)(:\d+)?$/.test(text);
+        if (onWifi) return 'http://' + (/:\d+$/.test(text) ? text : text + ':3000');
+        return /^https?:\/\//.test(text) ? text : 'https://' + text;
+      }
+
+      field.value = localStorage.getItem('address') || '';
+      // This page also opens when an address could not be reached.
+      if (sessionStorage.getItem('tried')) {
+        problem.textContent =
+          'Could not open ' +
+          sessionStorage.getItem('tried') +
+          '. Check that Elekeza is running, that this device is on the same Wi-Fi, and that the laptop’s firewall allows it.';
+        problem.hidden = false;
+      }
+
+      field.addEventListener('input', function () {
+        problem.hidden = true;
+        sessionStorage.removeItem('tried');
+      });
+
+      document.getElementById('form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        var address = fullAddress(field.value);
+        localStorage.setItem('address', field.value.trim());
+        sessionStorage.setItem('tried', address);
+        window.location.href = address;
+      });
+    </script>
+  </body>
+</html>

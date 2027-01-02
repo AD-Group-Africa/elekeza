@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { Award, BookOpen, Calendar, TrendingUp, User } from 'lucide-react';
-import { EmptyState, LoadingState } from '@/components/ui';
+import { EmptyState, LoadError, LoadingState } from '@/components/ui';
+import { supportNeedLabel } from '@/lib/supportNeeds';
 import { ROUTES } from '@/config/routes';
 import { formatDate } from '@/lib/format';
+import { GuardianConsentPrompt } from '@/features/privacy/components/GuardianConsentPrompt';
 import { relationshipLabel, useWards } from '../api';
 import DailyDigest from '../components/DailyDigest';
 
@@ -29,9 +31,11 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
 }
 
 export default function GuardianHomeScreen() {
-  const { data: children = [], isLoading } = useWards();
+  const { data: children = [], isLoading, isError, refetch } = useWards();
 
   if (isLoading) return <LoadingState label="Loading your learners…" />;
+
+  if (isError && children.length === 0) return <LoadError what="your children" onRetry={refetch} />;
 
   if (children.length === 0) {
     return (
@@ -56,6 +60,8 @@ export default function GuardianHomeScreen() {
           A guardian can be a parent, caregiver, older sibling, legal guardian, or another authorized adult.
         </p>
       </div>
+
+      <GuardianConsentPrompt wards={children} />
 
       <nav aria-label="Your children" className="flex gap-2 overflow-x-auto pb-2">
         {children.map((child) => (
@@ -87,7 +93,7 @@ export default function GuardianHomeScreen() {
               </h2>
               <p className="text-sm text-fg-muted">
                 {relationshipLabel(child.relationship)}
-                {child.sneType && child.sneType !== 'NONE' ? ` · ${child.sneType}` : ''}
+                {child.sneType && child.sneType !== 'NONE' ? ` · ${supportNeedLabel(child.sneType)}` : ''}
               </p>
             </div>
             <Link

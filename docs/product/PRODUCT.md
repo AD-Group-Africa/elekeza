@@ -25,7 +25,7 @@ The product serves three relationship models: A (independent learner), B (learne
 
 **Critical workflows verified by the backend/API suites in this pass:** login, session refresh and logout; role and tenant denials; guardian link revocation; CSV learner import (13 regression tests); class creation; messaging; exam autosave and replay protection; the platform-admin API suite; and the new privacy export and school-scoped erasure. **Browser coverage is not current:** the 52-test Playwright suite last passed before this pass (52 passed, 1 flaky on 2026-12-30); it could not be re-run here because the host disk is full. Offline quiz queue/sync and the school-admin screen journeys are covered by that browser suite, not by this pass.
 
-**Known workflow gaps:** live password-reset email, live SMS, live payments, live AI lessons, production PWA offline reload, and the Android shell on a device.
+**Known workflow gaps:** live password-reset email, live SMS, live payments, live AI lessons, and the Android app on a physical device.
 
 ## 3. Module status
 
@@ -45,8 +45,8 @@ The product serves three relationship models: A (independent learner), B (learne
 | SMS, email, R2 storage | Implemented, live blocked | Credentials absent |
 | USSD | Internal contract implemented | Disabled by default; no telecom provider; no live integration |
 | Kiswahili | Partial | Dictionary toggle only |
-| PWA offline | Partial | Quiz queue and sync verified; production reload not verified |
-| Android | Partial | Capacitor shell configured; not built or device-tested |
+| Offline use | Implemented | Lessons and quizzes that were opened once work without internet; quiz answers sync later. Checked on a production build by `.github/workflows/acceptance.yml` |
+| Android | Test build | Built and used on an emulator in CI. Not tested on a physical device, not signed for the Play Store |
 | USSD in the product | Interface only | Not claimed as a delivered channel |
 | Government portal, marketplace, therapist portal, device MDM | Planned | Not built; not claimed |
 
@@ -56,11 +56,13 @@ The product serves three relationship models: A (independent learner), B (learne
 
 | Need area | What the product does | Honest status |
 |---|---|---|
-| Reading difficulties | OpenDyslexic option, text scaling, spacing, chunked sections, read-aloud, CLEARER, STEP_BY_STEP and SPACED adaptations | Built; not validated with learners |
-| Attention and cognitive load | One primary action per screen, calm mode, focus mode, predictable navigation, forgiving feedback | Built; design review and user testing pending |
+| Reading difficulties | Easy-read system font, text scaling, spacing, chunked sections, read-aloud, CLEARER, STEP_BY_STEP and SPACED adaptations | Built; not validated with learners |
+| Attention and cognitive load | One primary action per screen, calm mode, one lesson part at a time, shorter menus, break reminders, quizzes that wait, forgiving feedback | Built; design review and user testing pending |
 | Motor access | Large targets, keyboard operability, no precision gestures, no timed lesson gates | Built; switch access not tested |
-| Language | Simplified wording; partial Kiswahili toggle | Partial |
-| Low bandwidth and offline | PWA caches for lessons, quiz start, progress, notifications and preferences; offline answer queue syncs on reconnect; compact pages | Offline reload on a real production service worker and a measured low-bandwidth run are not verified |
+| Language | Simplified wording; partial Kiswahili toggle; Kiswahili lessons get Kiswahili AI output, quizzes and tutor replies | Partial. Menus and built-in tutor messages are English. A Kiswahili teacher has not reviewed the AI instructions (`ai-elewa/prompts/sw/`, `utils/language.py`, the Kiswahili rules in `endpoints/quiz.py` and `endpoints/tutor.py`) or real output; do this before learners use it |
+| Starting settings per support need | On sign-in the screen is set up from the recorded need, then from the learner's own choices, which always win. Rules: `frontend/src/features/accessibility/settings.ts` | Built; not reviewed by a special-needs teacher and not tried with learners |
+| Rewards | Points, levels, badges, streaks, a daily goal and a celebration after a quiz. One setting turns all of it off; it starts off for the autism profile. A calm or still screen gets one quiet line instead of the celebration. No leaderboards, timers or lost points | Built; not tried with learners |
+| Low bandwidth and offline | A page the learner opened, its lesson and its quiz are kept on the device; quiz answers wait and sync; data is emptied at sign-in and sign-out | Checked with simulated 2G and 3G. Needs https (or localhost). Lessons never opened, exams, assignments and the tutor need internet. Not measured on a real mobile network |
 | Text-to-speech | Browser Web Speech API; server preference gate | Works only where the browser or device provides voices; no recorded human audio |
 | Screen readers | Semantic HTML, skip link, labels, aria-live, focus return | Automated axe checks passed on tested surfaces; no manual NVDA or VoiceOver walkthrough |
 
@@ -92,7 +94,7 @@ Use this list to decide whether a pilot can start. It replaces the earlier 28-po
 | 16 | Named incident and support contacts; runbook walkthrough | **Open** | Founder |
 | 17 | Manual keyboard and screen-reader audit | **Open** | Engineering + pilot partner |
 | 18 | Real-user accessibility validation | **Open**; pilot activity | Pilot partner |
-| 19 | Low-bandwidth and offline reload check | **Open** | Engineering |
+| 19 | Low-bandwidth and offline reload check | Automated check in `acceptance.yml`; a school-site check is **Open** | Engineering + pilot partner |
 | 20 | Explicit go-live authorisation | **Open** | Founder |
 
 ## 6. External integrations

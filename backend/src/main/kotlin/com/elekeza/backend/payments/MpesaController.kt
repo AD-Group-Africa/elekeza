@@ -27,6 +27,9 @@ class MpesaController(private val mpesaService: MpesaService) {
         if (request.phone.isBlank() || request.amount <= 0 || request.reference.isBlank()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "phone, positive amount, and reference are required")
         }
+        if (request.reference.startsWith(SubscriptionPaymentListener.PREFIX)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Subscriptions are paid at /api/billing/school/pay")
+        }
         return ResponseEntity.ok(
             mpesaService.stkPush(
                 request.phone,

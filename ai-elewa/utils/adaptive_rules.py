@@ -50,6 +50,7 @@ Profile rules summary:
 import logging
 from dataclasses import dataclass
 from typing import Optional, Literal
+from utils.style_names import neutral_text, style_label
 
 logger = logging.getLogger(__name__)
 
@@ -373,8 +374,8 @@ def build_adaptive_context_block(
     if latency_ms < LATENCY_FAST_THRESHOLD_MS:
         speed = "fast"
 
-    context = f"""--- PROFILE-SPECIFIC ADAPTIVE CONTEXT ---
-Profile: {profile}
+    context = f"""--- ADAPTIVE CONTEXT ---
+Writing style: {style_label(profile)}
 Language level: {language_level}
 Answer outcome: {outcome}
 Raw response time: {latency_ms}ms
@@ -385,9 +386,9 @@ Easier directive allowed: {"NO — use revisit instead" if not rule.easier_allow
 Consecutive correct required for harder: {rule.requires_consecutive_correct if rule.requires_consecutive_correct > 0 else "none — single correct answer is sufficient"}
 Revisit message framing: {rule.revisit_message_framing}
 
-Profile rule summary:
-{rule.rule_description}
---- END PROFILE CONTEXT ---"""
+Rule summary:
+{neutral_text(rule.rule_description)}
+--- END CONTEXT ---"""
 
     return context
 

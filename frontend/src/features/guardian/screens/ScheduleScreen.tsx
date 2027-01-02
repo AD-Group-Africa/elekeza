@@ -2,14 +2,19 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Calendar } from 'lucide-react';
-import { ButtonLink, Card, EmptyState, LoadingState, PageHeader } from '@/components/ui';
+import { ButtonLink, Card, EmptyState, LoadError, LoadingState, PageHeader } from '@/components/ui';
 import { upcoming, useDeadlines } from '@/features/calendar/api';
 import { DeadlineList } from '@/features/calendar/components/DeadlineList';
 import { guardianApi, guardianKeys } from '../api';
 
 /** What each child still has to do (pending lessons). */
 export default function ScheduleScreen() {
-  const { data: schedule = [], isLoading } = useQuery({
+  const {
+    data: schedule = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: guardianKeys.schedule,
     queryFn: guardianApi.schedule,
   });
@@ -28,6 +33,8 @@ export default function ScheduleScreen() {
       <h2 className="text-lg font-semibold text-purple-200">Lessons to finish</h2>
       {isLoading ? (
         <LoadingState />
+      ) : isError && schedule.length === 0 ? (
+        <LoadError what="the lessons to finish" onRetry={refetch} />
       ) : schedule.length === 0 ? (
         <EmptyState
           icon={<Calendar size={48} />}

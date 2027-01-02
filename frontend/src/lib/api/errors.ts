@@ -9,6 +9,12 @@ export function getErrorStatus(error: unknown): number | undefined {
   return isAxiosError(error) ? error.response?.status : undefined;
 }
 
+/** The backend's machine-readable `code` for a failed request, if it sent one. */
+export function getErrorCode(error: unknown): string | undefined {
+  const data = isAxiosError(error) ? (error.response?.data as { code?: unknown } | undefined) : undefined;
+  return typeof data?.code === 'string' ? data.code : undefined;
+}
+
 /**
  * true when the api itself was unreachable rather than refusing the request:
  * no response at all, a gateway error (502/503/504 from nginx), or a 5xx

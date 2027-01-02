@@ -1,10 +1,12 @@
 package com.elekeza.backend.teacher
 
+import com.elekeza.backend.auth.TemporaryPasswordService
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
 import com.elekeza.backend.learner.LearnerProfileRepository
 import com.elekeza.backend.learner.LessonProgressRepository
+import com.elekeza.backend.learner.SupportNeedService
 import com.elekeza.backend.content.ContentRepository
 import com.elekeza.backend.guardian.GuardianAccessService
 import com.elekeza.backend.institution.GuardianLink
@@ -30,6 +32,8 @@ class TeacherController(
     private val guardianAccess: GuardianAccessService,
     private val passwordEncoder: PasswordEncoder,
     private val notificationService: NotificationService,
+    private val temporaryPasswords: TemporaryPasswordService,
+    private val supportNeeds: SupportNeedService,
 ) {
     // Numeric ID is the established API contract (frontend types it as number
     // and posts studentIds: number[]); exposing it as a String was a Sprint 3
@@ -56,15 +60,30 @@ class TeacherController(
     @PostMapping("/student")
     fun createStudent(@AuthenticationPrincipal teacher: User, @RequestBody req: CreateStudentRequest): ResponseEntity<StudentDto> {
         val institutionId = teacher.institutionId
+        val need = supportNeeds.parseOrRefuse(req.sneType) // before anything is saved
         val student = userRepo.save(User(
             email = req.email,
             name = req.fullName,
             password = passwordEncoder.encode(req.password),
             role = UserRole.STUDENT,
-            institutionId = institutionId
+            institutionId = institutionId,
+            // The teacher chose and knows this password, so it is temporary too.
+            mustChangePassword = true,
+            tempPasswordExpiresAt = temporaryPasswords.expiry(),
         ))
-        return ResponseEntity.ok(StudentDto(student.id, student.name, student.email, "NONE", null))
+        supportNeeds.save(student, need)
+        return ResponseEntity.ok(StudentDto(student.id, student.name, student.email, need.name, null))
     }
+
+    data class SupportNeedRequest(val sneType: String)
+
+    @PutMapping("/student/{studentId}/support-need")
+    fun changeSupportNeed(
+        @AuthenticationPrincipal teacher: User,
+        @PathVariable studentId: Long,
+        @RequestBody req: SupportNeedRequest,
+    ): ResponseEntity<Map<String, String>> =
+        ResponseEntity.ok(mapOf("sneType" to supportNeeds.saveByStaff(teacher, studentId, req.sneType).name))
 
     @PostMapping("/content/assign")
     fun assignContent(@AuthenticationPrincipal teacher: User, @RequestBody req: AssignContentRequest): ResponseEntity<Map<String, Any>> {

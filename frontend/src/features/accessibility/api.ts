@@ -1,23 +1,18 @@
 import { apiClient } from '@/lib/api';
-
-/** The subset of settings the server-side accessibility profile understands. */
-export interface ServerAccessibilityProfile {
-  theme: 'dark' | 'light' | 'calm';
-  reducedMotion: boolean;
-  highContrastFocus: boolean;
-  ttsEnabled: boolean;
-  plainLanguage: boolean;
-}
+import type { SavedSettings } from './settings';
 
 export const accessibilityApi = {
-  /** the profile saved to the account; empty when the user never saved one. */
+  /** The settings someone chose for this account, and the style its starting settings come from. */
   getProfile: (userId: number) =>
     apiClient
-      .get<{ userId: number; settings?: Partial<ServerAccessibilityProfile> }>(`/accessibility-profiles/${userId}`)
-      .then((r) => r.data?.settings ?? {}),
-  /** Mirrors the profile to the server and records one engagement event. */
-  saveProfile: async (userId: number, settings: ServerAccessibilityProfile) => {
+      .get<{ settings?: SavedSettings; supportStyle?: string }>(`/accessibility-profiles/${userId}`)
+      .then((r) => ({ saved: r.data?.settings ?? {}, supportStyle: r.data?.supportStyle })),
+  /** Saves these settings only; the others stay as they were. */
+  saveProfile: async (userId: number, settings: SavedSettings) => {
     await apiClient.put(`/accessibility-profiles/${userId}`, { settings });
-    await apiClient.post('/engagement/events', { eventType: 'A11Y_SETTING_CHANGED', refType: 'A11Y' });
+    // Usage statistics only: a failure here must not look like a failed save.
+    await apiClient
+      .post('/engagement/events', { eventType: 'A11Y_SETTING_CHANGED', refType: 'A11Y' })
+      .catch(() => undefined);
   },
 };

@@ -127,3 +127,32 @@ describe('theme tokens', () => {
     expect([...missing].sort()).toEqual([]);
   });
 });
+
+it('never fades legacy text with transparency, which made small hints unreadable', () => {
+  const faded = [...stripComments(remaps).matchAll(/\.text-purple-[^{]*\{[^}]*transparent[^}]*\}/g)].map((m) => m[0]);
+  expect(faded).toEqual([]);
+});
+
+describe('status text', () => {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const luminance = (colour: number[]) => {
+    const [r, g, b] = colour.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: number[], b: number[]) => {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  // The fills behind messages: Tailwind green-600, red-600 and amber-500 at 20%.
+  const fills = { '--ek-ok': '#16a34a', '--ek-danger': '#dc2626', '--ek-warn': '#f59e0b' };
+
+  it.each(['light', 'calm'])('is readable on its own tint in %s', (theme) => {
+    const block = blockFor(tokens, `[data-theme='${theme}']`);
+    const value = (name: string) => rgb(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(block)![1]);
+    const card = value('--bg-card');
+    for (const [name, fill] of Object.entries(fills)) {
+      const tint = rgb(fill).map((v, i) => v * 0.2 + card[i] * 0.8);
+      expect(contrast(value(name), tint), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

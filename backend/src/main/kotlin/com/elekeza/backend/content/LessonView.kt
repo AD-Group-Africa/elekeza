@@ -14,6 +14,12 @@ import com.fasterxml.jackson.databind.ObjectMapper
  */
 object LessonView {
 
+    /** Set by [LessonEditService] when a teacher has corrected the lesson. */
+    const val EDITED_AT = "edited_at"
+
+    fun isEdited(raw: String?, objectMapper: ObjectMapper): Boolean =
+        !raw.isNullOrBlank() && runCatching { objectMapper.readTree(raw)?.has(EDITED_AT) }.getOrNull() == true
+
     /**
      * Parses `sections` and `keyTerms` out of the stored JSON. Pure and
      * deterministic; callers decide what to do when nothing parseable exists.

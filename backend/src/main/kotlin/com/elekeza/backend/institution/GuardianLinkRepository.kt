@@ -8,6 +8,7 @@ import java.time.Instant
 
 interface GuardianLinkRepository : JpaRepository<GuardianLink, Long> {
     fun findByLearnerId(learnerId: Long): List<GuardianLink>
+    fun findByLearnerIdIn(learnerIds: Collection<Long>): List<GuardianLink>
     fun findByGuardianId(guardianId: Long): List<GuardianLink>
     fun findByGuardianIdAndLearnerIdAndIsActiveTrue(guardianId: Long, learnerId: Long): GuardianLink?
 

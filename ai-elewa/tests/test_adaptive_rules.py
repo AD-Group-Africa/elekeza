@@ -266,10 +266,11 @@ class TestBuildAdaptiveContextBlock:
         assert isinstance(block, str)
         assert len(block) > 0
 
-    def test_context_block_contains_profile(self):
+    def test_context_block_contains_the_style_not_the_profile(self):
         rule = get_adaptive_rule("autism")
         block = build_adaptive_context_block("autism", 1, False, 4000, rule)
-        assert "autism" in block.lower()
+        assert "Writing style: literal" in block
+        assert "autism" not in block.lower()
 
     def test_context_block_shows_easier_not_allowed_for_autism(self):
         rule = get_adaptive_rule("autism")

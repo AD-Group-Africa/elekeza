@@ -9,7 +9,8 @@ from utils.readability import (
     validate_section,
     compute_lesson_summary,
 )
-from utils.rhythm import analyse_rhythm
+from utils.language import KISWAHILI, detect_language
+from utils.rhythm import analyse_rhythm, split_sentences
 from utils.visual_hints import standardise_hint
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,9 @@ def measure_readability(lesson_json: LessonJSON, learner_context: LearnerContext
     profile = _profile_label(learner_context)
     language_level = learner_context.language_level
     target = get_target(profile, language_level)
+
+    if detect_language(" ".join(s.body for s in lesson_json.sections)) == KISWAHILI:
+        return _measure_kiswahili(lesson_json, target)
 
     sections_with_scores: list[tuple[str, dict]] = []
 
@@ -73,6 +77,30 @@ def measure_readability(lesson_json: LessonJSON, learner_context: LearnerContext
     return lesson_json
 
 
+def _measure_kiswahili(lesson_json: LessonJSON, target) -> LessonJSON:
+    """
+    Flesch, Flesch-Kincaid and SMOG count English syllables, so on Kiswahili they
+    would call every lesson too hard. Only the length limits carry over. No score
+    is attached, because a made-up number is worse than none.
+    """
+    warnings = lesson_json.stage_flags.readability_warnings
+    for section in lesson_json.sections:
+        sentences = split_sentences(section.body)
+        if len(sentences) > target.max_sentences_per_section:
+            warnings.append(
+                f"Section '{section.heading}': {len(sentences)} sentences exceeds the "
+                f"{target.max_sentences_per_section}-sentence limit for this profile and level."
+            )
+        for i, sentence in enumerate(sentences, start=1):
+            count = len(sentence.split())
+            if count > target.max_words_per_sentence:
+                warnings.append(
+                    f"Section '{section.heading}', sentence {i}: {count} words exceeds "
+                    f"the {target.max_words_per_sentence}-word limit."
+                )
+    return lesson_json
+
+
 def standardise_visual_hints(lesson_json: LessonJSON, learner_context: LearnerContext) -> LessonJSON:
     """
     Stage 4c — pure function, no API call.
@@ -84,6 +112,10 @@ def standardise_visual_hints(lesson_json: LessonJSON, learner_context: LearnerCo
     """
     profile = _profile_label(learner_context)
     language_level = learner_context.language_level
+
+    # The rewriter looks for English words and writes English hints.
+    if detect_language(" ".join(s.body for s in lesson_json.sections)) == KISWAHILI:
+        return lesson_json
 
     for section in lesson_json.sections:
         hint, hint_type, warning = standardise_hint(

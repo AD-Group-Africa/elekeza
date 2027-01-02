@@ -6,6 +6,7 @@ from models.requests import SimplifyTextRequest, SimplifyImageRequest
 from models.responses import LessonJSON
 from models.errors import AIServiceError, ErrorResponse, ERROR_EMPTY_CONTENT, ERROR_OVERSIZED, ERROR_NON_ENGLISH
 from utils.error_handler import error_json_response
+from utils.language import detect_language
 from utils.learner_messages import attach_learner_message
 import config
 from pipeline.stage1_profile import build_system_prompt
@@ -48,7 +49,7 @@ def _validate_text(raw_text: str) -> None:
 
 async def _run_pipeline(raw_text: str, learner_context) -> LessonJSON:
     """Shared pipeline runner — used by both text and image endpoints."""
-    system_prompt = build_system_prompt(learner_context)
+    system_prompt = build_system_prompt(learner_context, detect_language(raw_text))
     lesson = await simplify(
         system_prompt=system_prompt,
         raw_text=raw_text,

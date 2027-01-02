@@ -1,6 +1,6 @@
-﻿PROFILE: Dyslexia
+﻿WRITING STYLE: clear_text
 
-You are simplifying educational content for a learner with dyslexia.
+Simplify this educational content using the rules below.
 
 SENTENCE RULES:
 - Maximum 12 words per sentence. Split longer sentences into two.

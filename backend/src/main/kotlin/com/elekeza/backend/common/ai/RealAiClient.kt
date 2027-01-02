@@ -40,6 +40,8 @@ class RealAiClient(
         WebClient.builder()
             .baseUrl(baseUrl)
             .defaultHeader("X-Internal-Key", internalSecret)
+            // A long lesson's embeddings are larger than the 256 KB default.
+            .codecs { it.defaultCodecs().maxInMemorySize(8 * 1024 * 1024) }
             .build()
     }
 
@@ -63,7 +65,27 @@ class RealAiClient(
     override fun tutorChat(request: TutorChatRequest): TutorChatResponse =
         call("/ai/tutor/chat", request, TutorChatResponse::class.java, "TUTOR")
 
-    private fun <T : Any> call(path: String, body: Any, type: Class<T>, defaultModule: String): T {
+    fun embed(texts: List<String>, timeout: Duration): EmbedResponse {
+        val out = call("/ai/embed", EmbedRequest(texts), EmbedResponse::class.java, "LESSON_SEARCH", timeout)
+        if (out.vectors.size != texts.size) {
+            throw AiClientException(502, "Wrong number of embeddings", AiErrorCategory.INVALID_RESPONSE)
+        }
+        return out
+    }
+
+    /** Free check, not recorded as AI usage. Null when the AI service does not answer. */
+    fun embedStatus(): EmbedStatus? = runCatching {
+        webClient.get().uri("/ai/embed/status").retrieve()
+            .bodyToMono(EmbedStatus::class.java).timeout(Duration.ofSeconds(5)).block()
+    }.getOrNull()
+
+    private fun <T : Any> call(
+        path: String,
+        body: Any,
+        type: Class<T>,
+        defaultModule: String,
+        timeout: Duration = Duration.ofSeconds(timeoutSeconds),
+    ): T {
         val ctx = AiUsageContext.current()
         val module = ctx.module ?: defaultModule
         val started = System.nanoTime()
@@ -102,7 +124,7 @@ class RealAiClient(
                             .map { text -> RawResponse(text, headerMap) }
                     }
                 }
-                .timeout(Duration.ofSeconds(timeoutSeconds))
+                .timeout(timeout)
                 .block()
                 ?: throw AiClientException(502, "AI service returned empty response for $path", AiErrorCategory.INVALID_RESPONSE)
         } catch (e: AiClientException) {
@@ -118,7 +140,7 @@ class RealAiClient(
                 }
             if (isTimeout) {
                 record(module, path, false, AiErrorCategory.TIMEOUT, 504, started, null, null, false, null, null, false)
-                throw AiClientException(504, "AI service timed out after ${timeoutSeconds}s on $path", AiErrorCategory.TIMEOUT)
+                throw AiClientException(504, "AI service timed out after ${timeout.toSeconds()}s on $path", AiErrorCategory.TIMEOUT)
             }
             record(module, path, false, AiErrorCategory.UPSTREAM_UNAVAILABLE, 503, started, null, null, false, null, null, false)
             throw AiClientException(503, "AI service unavailable on $path", AiErrorCategory.UPSTREAM_UNAVAILABLE)

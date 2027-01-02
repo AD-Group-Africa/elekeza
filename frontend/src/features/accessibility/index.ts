@@ -1,14 +1,14 @@
 /** Public API of the accessibility feature (settings, theme, read-aloud). */
+export { AccessibilitySettingsProvider, useAccessibilitySettings } from './AccessibilitySettingsProvider';
 export {
-  AccessibilitySettingsProvider,
-  useAccessibilitySettings,
   defaultSettings,
   resolveTheme,
   themeSettings,
   type AccessibilitySettings,
   type AccessibilityBooleanKey,
   type Theme,
-} from './AccessibilitySettingsProvider';
+} from './settings';
+export { useChangeSettings } from './useChangeSettings';
 export { useTextToSpeech } from './useTextToSpeech';
 export { ReadingGuide } from './ReadingGuide';
 export {
@@ -21,4 +21,4 @@ export {
   type RolePalette,
 } from './rolePalette';
 export { RolePaletteSync } from './RolePaletteSync';
-export { AccountThemeSync } from './AccountThemeSync';
+export { AccountSettingsSync } from './AccountSettingsSync';

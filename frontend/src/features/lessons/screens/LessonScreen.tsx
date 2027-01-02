@@ -15,11 +15,12 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { ButtonLink } from '@/components/ui';
 import { ROUTES } from '@/config/routes';
+import { useAccessibilitySettings } from '@/features/accessibility';
 import { useAuth } from '@/features/auth';
 import { LearningCompanion } from '@/features/learner';
 import { useLearnerPreferences } from '@/features/learner/api';
 import { useLessonQuiz } from '@/features/quiz/api';
-import { ADAPTATIONS, LESSON_STATUS_LABEL, useLesson, type AdaptationCode } from '../api';
+import { ADAPTATIONS, LESSON_STATUS_LABEL, startingVersion, useLesson, type AdaptationCode } from '../api';
 import { AdaptedLessonView } from '../components/AdaptedLessonView';
 import { cn } from '@/lib/cn';
 import { LessonSection, ReadingProgress } from '../components/LessonSection';
@@ -55,9 +56,10 @@ export default function LessonScreen() {
   const quizQuery = useLessonQuiz(id, isStudent);
 
   const [currentSection, setCurrentSection] = useState(0);
-  const [readingMode, setReadingMode] = useState(false);
-  // null = the lesson as written; otherwise an adapted version.
-  const [version, setVersion] = useState<AdaptationCode | null>(null);
+  // undefined = nothing picked on this page yet, so the learner's settings decide.
+  const [pickedMode, setPickedMode] = useState<boolean>();
+  const [pickedVersion, setPickedVersion] = useState<AdaptationCode | null>();
+  const { settings } = useAccessibilitySettings();
 
   if (lessonQuery.isLoading) return <CenteredMessage state="thinking" message="Getting your lesson ready…" />;
   if (lessonQuery.isError || !lessonQuery.data) {
@@ -89,7 +91,13 @@ export default function LessonScreen() {
   const total = sections.length;
   const atEnd = currentSection === total - 1;
   const prefs = prefsQuery.data ?? {};
-  const serverTts = prefs.readAloud?.value === 'true';
+  const readingMode = isStudent && (pickedMode ?? settings.oneSectionAtATime);
+  // null = the lesson as written; otherwise an adapted version.
+  const version = !isStudent
+    ? null
+    : pickedVersion !== undefined
+      ? pickedVersion
+      : startingVersion(prefs, settings.stepByStepLessons);
   const companionLine =
     prefs.dial?.value === 'encouraging'
       ? 'You’re doing well — let’s keep going.'
@@ -116,15 +124,15 @@ export default function LessonScreen() {
             </span>
           )}
         </div>
-        {isStudent && (
+        {isStudent && !version && (
           <button
             type="button"
-            onClick={() => setReadingMode((on) => !on)}
+            onClick={() => setPickedMode(!readingMode)}
             aria-pressed={readingMode}
             className={
               'rounded-xl border px-3.5 py-2 text-sm transition ' +
               (readingMode
-                ? 'border-purple-400 bg-purple-600/30 text-white'
+                ? 'border-purple-400 bg-purple-600 text-white'
                 : 'border-purple-300/20 text-purple-200 hover:bg-white/10')
             }
           >
@@ -142,7 +150,7 @@ export default function LessonScreen() {
 
       <ReadingProgress current={currentSection} total={total} completed={atEnd && !quiz} />
 
-      {isStudent && (
+      {isStudent && (!settings.fewerChoices || version) && (
         <div role="radiogroup" aria-label="Show this lesson as" className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-purple-300">Show this lesson as:</span>
           {[{ code: null, label: 'As written', hint: 'The lesson as your teacher shared it' }, ...ADAPTATIONS].map(
@@ -153,11 +161,11 @@ export default function LessonScreen() {
                 role="radio"
                 aria-checked={version === v.code}
                 title={v.hint}
-                onClick={() => setVersion(v.code as AdaptationCode | null)}
+                onClick={() => setPickedVersion(v.code as AdaptationCode | null)}
                 className={cn(
                   'rounded-full border px-3 py-1 text-sm transition',
                   version === v.code
-                    ? 'border-purple-400 bg-purple-600/50 text-white'
+                    ? 'border-purple-400 bg-purple-600 text-white'
                     : 'border-purple-300/20 text-purple-200 hover:bg-white/10',
                 )}
               >
@@ -173,14 +181,7 @@ export default function LessonScreen() {
       ) : (
         <div className="space-y-4">
           {visible.map((idx) => (
-            <LessonSection
-              key={idx}
-              section={sections[idx]}
-              index={idx}
-              total={total}
-              showPosition={readingMode}
-              serverTts={serverTts}
-            />
+            <LessonSection key={idx} section={sections[idx]} index={idx} total={total} showPosition={readingMode} />
           ))}
         </div>
       )}
@@ -211,7 +212,9 @@ export default function LessonScreen() {
           <h2 id="practice-heading" className="text-lg font-semibold text-purple-100">
             Practice what you learned
           </h2>
-          <p className="text-sm text-purple-300">Answer a few questions to finish the lesson and earn your XP.</p>
+          <p className="text-sm text-purple-300">
+            Answer a few questions to finish the lesson{settings.rewards ? ' and earn your XP' : ''}.
+          </p>
           {quizQuery.isLoading ? (
             <p className="text-sm text-purple-300" role="status">
               Checking practice…
@@ -219,7 +222,7 @@ export default function LessonScreen() {
           ) : quiz ? (
             <>
               <ButtonLink href={ROUTES.quiz(id)} size="lg">
-                Finish lesson and earn XP →
+                {settings.rewards ? 'Finish lesson and earn XP →' : 'Finish lesson →'}
               </ButtonLink>
               <p className="text-xs text-purple-300">
                 Your answers are marked by the server. You cannot change your score here.

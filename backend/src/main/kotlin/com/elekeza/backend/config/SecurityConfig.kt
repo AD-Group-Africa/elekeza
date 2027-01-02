@@ -1,6 +1,10 @@
 package com.elekeza.backend.config
 
 import com.elekeza.backend.auth.JwtAuthFilter
+import com.elekeza.backend.auth.User
+import com.elekeza.backend.common.SecurityEvent
+import com.elekeza.backend.common.SecurityEvents
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -10,6 +14,7 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
@@ -26,8 +31,15 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 @EnableMethodSecurity(prePostEnabled = true)
 class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
 
+    @Autowired
+    private lateinit var securityEvents: SecurityEvents
+
     @Value("\${app.cors.allowed-origins}")
     private lateinit var allowedOriginsRaw: String
+
+    /** Development only: phones on the same Wi-Fi. Empty everywhere else. */
+    @Value("\${app.cors.allowed-origin-patterns:}")
+    private lateinit var allowedOriginPatternsRaw: String
 
     // HSTS is opt-in. It is only correct once the origin is a verified HTTPS
     // host, because a browser that receives it will refuse plain HTTP for the
@@ -139,6 +151,7 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                 // pre-login surfaces. Writes stay SCHOOL_ADMIN/ADMIN below.
                 auth.requestMatchers(HttpMethod.GET, "/api/billing/plans").permitAll()
                 auth.requestMatchers(HttpMethod.GET, "/api/countries", "/api/countries/*").permitAll()
+                auth.requestMatchers("/api/family/**").hasAnyRole("GUARDIAN", "STUDENT", "ADMIN")
                 auth.requestMatchers("/api/billing/**").hasAnyRole("SCHOOL_ADMIN", "ADMIN")
                 auth.requestMatchers("/api/devices/mine").authenticated()
                 auth.requestMatchers("/api/devices/**").hasAnyRole("SCHOOL_ADMIN", "ADMIN")
@@ -160,7 +173,9 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                         response.contentType = "application/json"
                         response.writer.write("{\"error\":\"Unauthorized\",\"code\":\"AUTH_REQUIRED\"}")
                     }
-                    .accessDeniedHandler { _, response, _ ->
+                    .accessDeniedHandler { request, response, _ ->
+                        val user = SecurityContextHolder.getContext().authentication?.principal as? User
+                        securityEvents.record(SecurityEvent.ACCESS_DENIED, user?.id, request.remoteAddr)
                         response.status = 403
                         response.contentType = "application/json"
                         response.writer.write("{\"error\":\"Forbidden\",\"code\":\"ACCESS_DENIED\"}")
@@ -173,8 +188,11 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
     fun corsConfigurationSource(): CorsConfigurationSource {
         val origins = allowedOriginsRaw.split(",").map { it.trim() }.filter { it.isNotBlank() }
         require(origins.none { it == "*" }) { "CORS origins must be explicit when credentials are enabled" }
+        val patterns = allowedOriginPatternsRaw.split(";").map { it.trim() }.filter { it.isNotBlank() }
+        require(patterns.none { it == "*" }) { "CORS origins must be explicit when credentials are enabled" }
         val config = CorsConfiguration().apply {
             allowedOrigins = origins
+            if (patterns.isNotEmpty()) allowedOriginPatterns = patterns
             allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
             allowedHeaders = listOf("*")
             allowCredentials = true

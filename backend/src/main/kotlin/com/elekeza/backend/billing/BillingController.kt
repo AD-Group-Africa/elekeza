@@ -1,191 +1,133 @@
 package com.elekeza.backend.billing
 
 import com.elekeza.backend.auth.User
-import com.elekeza.backend.auth.UserRepository
-import com.elekeza.backend.auth.UserRole
-import com.elekeza.backend.common.AuditLogService
+import com.elekeza.backend.finance.MpesaGateway
+import com.elekeza.backend.institution.InstitutionRepository
 import org.springframework.http.HttpStatus
-import org.springframework.http.ResponseEntity
-import org.springframework.stereotype.Service
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
-import java.time.Instant
+import java.time.LocalDate
 
-/**
- * Entitlement service: the single authority for what an institution may do.
- * Reads subscription state only — never a payment processor. Institutions
- * whose subscription is ACTIVE or TRIALING are entitled; seed plans are
- * created on first use so a fresh database is self-sufficient.
- */
-@Service
-@Transactional
-class BillingService(
-    private val planRepo: BillingPlanRepository,
-    private val subscriptionRepo: BillingSubscriptionRepository,
-    private val invoiceRepo: BillingInvoiceRepository,
-    private val jdbcTemplate: JdbcTemplate,
-    private val auditLog: AuditLogService,
-) {
-    companion object {
-        private val ENTITLED_STATUSES = setOf("ACTIVE", "TRIALING")
+data class PlanView(
+    val code: String, val name: String, val audience: String, val maxLearners: Int,
+    val priceMonthly: Int, val priceTerm: Int, val extraLearnerPrice: Int,
+)
 
-        data class SeedPlan(val code: String, val name: String, val students: Int, val teachers: Int, val price: String)
-        val SEED_PLANS = listOf(
-            SeedPlan("STARTER", "Starter", 50, 5, "0"),
-            SeedPlan("GROWTH", "Growth", 300, 25, "15000"),
-            SeedPlan("SCHOOL", "School", 1200, 80, "45000"),
-        )
-    }
+fun BillingPlan.toView() = PlanView(
+    code, name, audience.name, maxStudents, priceMonthly.toInt(), priceTerm.toInt(), extraLearnerPrice.toInt(),
+)
 
-    /** Idempotently ensures the plan catalog exists (safe on every boot). */
-    fun ensureSeedPlans() {
-        for (p in SEED_PLANS) {
-            val existing = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM billing_plans WHERE code = ?", Int::class.java, p.code
-            ) ?: 0
-            if (existing == 0) {
-                planRepo.save(
-                    BillingPlan(
-                        code = p.code, name = p.name,
-                        maxStudents = p.students, maxTeachers = p.teachers, priceMonthly = java.math.BigDecimal(p.price),
-                    )
-                )
-            }
-        }
-    }
+data class StandingView(val state: String, val endsAt: String?, val blockedFrom: String?)
 
-    fun entitlements(institutionId: Long): Map<String, Any> {
-        val sub = subscriptionRepo.findFirstByInstitutionIdAndStatusInOrderByStartedAtDesc(institutionId, ENTITLED_STATUSES)
-        val plan = sub?.let { planRepo.findById(it.planId).orElse(null) }
-        return mapOf<String, Any>(
-            "entitled" to (sub != null),
-            "planCode" to (plan?.code ?: ""),
-            "planName" to (plan?.name ?: ""),
-            "maxStudents" to (plan?.maxStudents ?: 0),
-            "maxTeachers" to (plan?.maxTeachers ?: 0),
-            "status" to (sub?.status ?: "NONE"),
-            "currentPeriodEnd" to (sub?.currentPeriodEnd?.toString() ?: ""),
-        )
-    }
+fun SubscriptionService.Standing.toView() = StandingView(state.name, endsAt?.toString(), blockedFrom?.toString())
 
-    fun isEntitled(institutionId: Long): Boolean =
-        subscriptionRepo.findFirstByInstitutionIdAndStatusInOrderByStartedAtDesc(institutionId, ENTITLED_STATUSES) != null
+data class PaymentView(
+    val id: Long, val progress: String, val amount: Int, val planName: String, val learners: Int,
+    val receiptNumber: String, val mpesaReceipt: String?, val paidAt: String?, val paidFrom: String?, val paidUntil: String?,
+)
 
-    /** Start (or switch) the subscription for an institution onto a plan. */
-    fun startSubscription(actor: User, institutionId: Long, planCode: String): Map<String, Any> {
-        ensureSeedPlans()
-        val plan = planRepo.findByCode(planCode.trim().uppercase())
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not found")
-        if (!plan.active) throw ResponseStatusException(HttpStatus.CONFLICT, "Plan is not available")
-        // Cancel any live subscription, then start a fresh one.
-        subscriptionRepo.findFirstByInstitutionIdAndStatusInOrderByStartedAtDesc(institutionId, ENTITLED_STATUSES)?.let { live ->
-            live.status = "CANCELLED"
-            live.cancelledAt = Instant.now()
-            live.updatedAt = Instant.now()
-            subscriptionRepo.save(live)
-        }
-        val saved = subscriptionRepo.save(
-            BillingSubscription(
-                institutionId = institutionId,
-                planId = plan.id,
-                status = if (plan.priceMonthly.signum() == 0) "ACTIVE" else "TRIALING",
-                currentPeriodEnd = Instant.now().plusSeconds(30 * 24 * 3600),
-            )
-        )
-        auditLog.log(action = "BILLING_SUBSCRIPTION_STARTED", category = "BILLING", userId = actor.id, detail = "institution=$institutionId plan=${plan.code}")
-        return mapOf("subscriptionId" to saved.id, "planCode" to plan.code, "status" to saved.status)
-    }
-
-    fun invoices(actor: User, institutionId: Long): List<Map<String, Any>> {
-        if (actor.role != UserRole.ADMIN && actor.institutionId != institutionId) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized for this institution")
-        }
-        return invoiceRepo.findByInstitutionIdOrderByIssuedAtDesc(institutionId).map {
-            mapOf<String, Any>(
-                "id" to it.id, "amount" to it.amount, "currency" to it.currencyCode,
-                "status" to it.status, "issuedAt" to it.issuedAt.toString(), "paidAt" to (it.paidAt?.toString() ?: ""),
-            )
-        }
-    }
-
-    /** Raise a subscription-period invoice (used by the processor integration point). */
-    fun issueInvoice(actor: User, institutionId: Long): Map<String, Any> {
-        val sub = subscriptionRepo.findFirstByInstitutionIdAndStatusInOrderByStartedAtDesc(institutionId, ENTITLED_STATUSES)
-            ?: throw ResponseStatusException(HttpStatus.CONFLICT, "No active subscription")
-        val plan = planRepo.findById(sub.planId).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Subscription plan missing")
-        val saved = invoiceRepo.save(
-            BillingInvoice(
-                institutionId = institutionId,
-                subscriptionId = sub.id,
-                amount = plan.priceMonthly,
-                currencyCode = plan.currencyCode,
-                status = "OPEN",
-                periodStart = Instant.now(),
-                periodEnd = sub.currentPeriodEnd,
-            )
-        )
-        auditLog.log(action = "BILLING_INVOICE_ISSUED", category = "BILLING", userId = actor.id, detail = "invoice=${saved.id} institution=$institutionId")
-        return mapOf<String, Any>("invoiceId" to saved.id, "amount" to saved.amount, "status" to saved.status)
-    }
-
-    fun listPlans(): List<Map<String, Any>> =
-        planRepo.findAllByOrderByPriceMonthlyAsc().map {
-            mapOf<String, Any>(
-                "code" to it.code, "name" to it.name, "maxStudents" to it.maxStudents,
-                "maxTeachers" to it.maxTeachers, "priceMonthly" to it.priceMonthly, "currency" to it.currencyCode,
-            )
-        }
+/** Turns invoices into what a payer sees. Shared by the school and family screens. */
+@org.springframework.stereotype.Component
+class PaymentViews(private val service: SubscriptionService, private val plans: BillingPlanRepository) {
+    fun of(invoice: BillingInvoice) = PaymentView(
+        id = invoice.id,
+        progress = service.progressOf(invoice).name,
+        amount = invoice.amount.toInt(),
+        planName = invoice.planId?.let { plans.findById(it).orElse(null)?.name }.orEmpty(),
+        learners = invoice.learnerCount,
+        receiptNumber = "EL-%06d".format(invoice.id),
+        mpesaReceipt = invoice.mpesaReceipt,
+        paidAt = invoice.paidAt?.toString(),
+        paidFrom = invoice.periodStart?.toString(),
+        paidUntil = invoice.periodEnd?.toString(),
+    )
 }
+
+data class PayRequest(val phone: String? = null, val period: String? = null)
 
 @RestController
 @RequestMapping("/api/billing")
-class BillingController(private val billingService: BillingService) {
+class BillingController(
+    private val service: SubscriptionService,
+    private val views: PaymentViews,
+    private val institutions: InstitutionRepository,
+    private val gateway: MpesaGateway,
+) {
+    /** Public price list. The Family plan is absent until it is switched on. */
     @GetMapping("/plans")
-    fun plans(): Map<String, Any> {
-        billingService.ensureSeedPlans()
-        return mapOf("plans" to billingService.listPlans())
+    fun plans(): Map<String, Any> = mapOf(
+        "familyEnabled" to service.familyEnabled,
+        "plans" to service.activePlans().filter { service.familyEnabled || it.audience == PlanAudience.SCHOOL }.map { it.toView() },
+    )
+
+    // ── The administrator's own school ──────────────────────────────────────
+
+    @GetMapping("/school")
+    @PreAuthorize("hasRole('SCHOOL_ADMIN')")
+    fun school(@AuthenticationPrincipal actor: User): Map<String, Any?> {
+        val school = schoolOf(actor)
+        val quote = service.schoolQuote(school)
+        return mapOf(
+            "standing" to service.standing(PlanOwner.School(school)).toView(),
+            "learners" to service.learnersIn(school),
+            "plan" to quote?.plan?.toView(),
+            "amount" to quote?.amount?.toInt(),
+            "months" to SubscriptionService.TERM_MONTHS,
+            "practiceMode" to gateway.isMock,
+            "payments" to service.paidInvoices(PlanOwner.School(school)).map { views.of(it) },
+        )
     }
 
-    @GetMapping("/institutions/{institutionId}/entitlements")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'ADMIN')")
-    fun entitlements(@AuthenticationPrincipal actor: User, @PathVariable institutionId: Long): Map<String, Any> {
-        if (actor.role != UserRole.ADMIN && actor.institutionId != institutionId) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized for this institution")
-        }
-        return billingService.entitlements(institutionId)
+    @PostMapping("/school/pay")
+    @PreAuthorize("hasRole('SCHOOL_ADMIN')")
+    fun pay(@AuthenticationPrincipal actor: User, @RequestBody request: PayRequest): PaymentView =
+        views.of(service.payForSchool(actor, request.phone))
+
+    @GetMapping("/school/payments/{id}")
+    @PreAuthorize("hasRole('SCHOOL_ADMIN')")
+    fun payment(@AuthenticationPrincipal actor: User, @PathVariable id: Long): PaymentView {
+        val school = schoolOf(actor)
+        val invoice = service.invoice(id)?.takeIf { it.institutionId == school }
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found")
+        return views.of(invoice)
     }
 
-    @PostMapping("/institutions/{institutionId}/subscriptions")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'ADMIN')")
-    fun startSubscription(
-        @AuthenticationPrincipal actor: User,
-        @PathVariable institutionId: Long,
-        @RequestParam planCode: String,
-    ): Map<String, Any> {
-        if (actor.role != UserRole.ADMIN && actor.institutionId != institutionId) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized for this institution")
-        }
-        return billingService.startSubscription(actor, institutionId, planCode)
-    }
+    private fun schoolOf(actor: User): Long =
+        actor.institutionId ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Your account is not linked to a school")
 
-    @GetMapping("/institutions/{institutionId}/invoices")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'ADMIN')")
-    fun invoices(@AuthenticationPrincipal actor: User, @PathVariable institutionId: Long) =
-        ResponseEntity.ok(billingService.invoices(actor, institutionId))
+    // ── Platform administrator ──────────────────────────────────────────────
 
-    @PostMapping("/institutions/{institutionId}/invoices")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'ADMIN')")
-    fun issueInvoice(@AuthenticationPrincipal actor: User, @PathVariable institutionId: Long): Map<String, Any> {
-        if (actor.role != UserRole.ADMIN && actor.institutionId != institutionId) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized for this institution")
-        }
-        return billingService.issueInvoice(actor, institutionId)
-    }
+    data class PriceRequest(val priceMonthly: Int = 0, val priceTerm: Int = 0, val maxLearners: Int = 0, val extraLearnerPrice: Int = 0)
+    data class CoverRequest(val until: LocalDate, val reason: String = "")
+
+    @GetMapping("/admin/overview")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun overview(): Map<String, Any> = mapOf(
+        "familyEnabled" to service.familyEnabled,
+        "practiceMode" to gateway.isMock,
+        "plans" to service.activePlans().map { it.toView() },
+        "schools" to institutions.findAll().sortedBy { it.name.lowercase() }.map { school ->
+            val quote = service.schoolQuote(school.id)
+            mapOf(
+                "id" to school.id,
+                "name" to school.name,
+                "learners" to service.learnersIn(school.id),
+                "planName" to quote?.plan?.name,
+                "amount" to quote?.amount?.toInt(),
+                "standing" to service.standing(PlanOwner.School(school.id)).toView(),
+            )
+        },
+    )
+
+    @PutMapping("/admin/plans/{code}")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun changePrice(@AuthenticationPrincipal actor: User, @PathVariable code: String, @RequestBody r: PriceRequest): PlanView =
+        service.changePrice(actor, code, r.priceMonthly, r.priceTerm, r.maxLearners, r.extraLearnerPrice).toView()
+
+    @PutMapping("/admin/schools/{id}/covered-until")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun cover(@AuthenticationPrincipal actor: User, @PathVariable id: Long, @RequestBody r: CoverRequest): StandingView =
+        service.setCoveredUntil(actor, id, r.until, r.reason).toView()
 }
-
-

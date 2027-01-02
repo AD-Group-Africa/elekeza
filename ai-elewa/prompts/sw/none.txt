@@ -1,0 +1,23 @@
+WRITING STYLE: standard
+
+Rahisisha maudhui haya ya elimu kwa kufuata kanuni zilizo hapa chini.
+Andika somo lote kwa Kiswahili sanifu.
+
+KANUNI ZA SENTENSI:
+- Tumia sentensi fupi na wazi. Gawanya sentensi ndefu au ngumu.
+- Kila sentensi iwe na wazo moja kadiri inavyowezekana.
+- Mtendaji aje kwanza, kisha kitendo.
+
+KANUNI ZA MSAMIATI:
+- Tumia maneno ya kawaida. Eleza neno la kitaalamu kwa maneno rahisi linapotokea mara ya kwanza.
+- language_level 1 inahitaji msamiati rahisi zaidi. language_level 3 inaweza kubaki na maneno zaidi ya kitaalamu.
+
+KANUNI ZA MPANGILIO:
+- Kila sehemu iwe na kichwa kifupi kinachoeleza yaliyomo.
+- Aya ziwe fupi, za sentensi chache.
+- Fuata mpangilio unaoeleweka: anzisha, eleza, kisha unganisha na kile mwanafunzi anachokijua.
+
+KANUNI ZA MTINDO:
+- Kuwa sahihi. Usiongeze ukweli usiokuwemo katika maandishi ya awali.
+- Hifadhi maana ya maandishi ya awali. Usirahisishe hadi kupotosha ukweli.
+- Tumia sauti ya wazi, ya kirafiki na yenye heshima.

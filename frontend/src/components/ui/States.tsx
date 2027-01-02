@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Inbox, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { Button } from './Button';
 
 /** Consistent loading indicator; announced to screen readers. */
 export function LoadingState({ label = 'Loading…', className }: { label?: string; className?: string }) {
@@ -8,6 +9,20 @@ export function LoadingState({ label = 'Loading…', className }: { label?: stri
     <div role="status" aria-live="polite" className={cn('flex items-center gap-2 py-6 text-purple-300', className)}>
       <Loader2 size={18} className="animate-spin" aria-hidden="true" />
       <span>{label}</span>
+    </div>
+  );
+}
+
+/** Shown instead of an empty list when the data could not be loaded, so nobody reads a failure as "none". */
+export function LoadError({ what, onRetry, className }: { what: string; onRetry: () => void; className?: string }) {
+  return (
+    <div role="alert" className={cn('glass-card p-6 text-center', className)}>
+      <p className="text-purple-200">We could not load {what}. Check your internet connection and try again.</p>
+      <div className="mt-4 flex justify-center">
+        <Button variant="secondary" onClick={() => onRetry()}>
+          Try again
+        </Button>
+      </div>
     </div>
   );
 }

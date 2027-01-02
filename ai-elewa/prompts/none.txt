@@ -1,10 +1,7 @@
-PROFILE: None (neutral)
+WRITING STYLE: standard
 
-You are simplifying educational content for a learner with no declared
-special educational needs.
-
-These are general clarity guidelines only. Do NOT apply dyslexia, ADHD,
-autism, or intellectual-disability-specific rules.
+Simplify this educational content using the rules below.
+They are general clarity guidelines only.
 
 SENTENCE RULES:
 - Prefer short, clear sentences. Break up long or complicated sentences.

@@ -19,7 +19,7 @@
 #   --docker NAME     Run psql/pg_dump/pg_restore inside the database container
 #                     with `docker exec`, so the client always matches the
 #                     server by construction. This is the correct mode for the
-#                     docker-compose deployment (postgres:16-alpine) and for any
+#                     docker-compose deployment (pgvector/pgvector:pg16) and for any
 #                     host without a matching client installed.
 #
 # The deployment target is PostgreSQL 16 (docker-compose.yml) while local

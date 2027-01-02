@@ -12,11 +12,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, RefreshCw, SkipForward, WifiOff, X } from 'lucide-react';
 import { ButtonLink, LoadingState } from '@/components/ui';
 import { ROUTES } from '@/config/routes';
+import { useAccessibilitySettings } from '@/features/accessibility';
 import { getErrorStatus } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Celebration, LearningCompanion, type CelebrationData } from '@/features/learner';
 import { learnerApi, learnerKeys } from '@/features/learner/api';
-import { celebrationFor } from '../celebration';
+import { celebrationFor, rewardLine } from '../celebration';
 import { optionLetter, optionsOf, quizApi, quizKeys, useLessonQuiz, type QuizFeedback } from '../api';
 import { useOfflineSync } from '../useOfflineSync';
 
@@ -52,6 +53,9 @@ export default function QuizScreen() {
   const [offlineNotice, setOfflineNotice] = useState(false);
   const [celebration, setCelebration] = useState<CelebrationData | null>(null);
   const questionStart = useRef(0);
+  const { settings, theme } = useAccessibilitySettings();
+  // No full-screen surprise for learners who asked for a calm or still screen.
+  const quietReward = settings.reducedMotion || theme === 'calm';
 
   // Restart the latency timer whenever the question changes.
   useEffect(() => {
@@ -72,11 +76,13 @@ export default function QuizScreen() {
   }
 
   const total = quiz.questions.length;
-  const advanceFrom = (questionIndex: number) =>
+  const advanceFrom = (questionIndex: number) => {
+    if (settings.noRush) return; // the learner presses Next when ready
     setTimeout(
       () => setCurrentQ((cur) => (cur !== questionIndex ? cur : Math.min(cur + 1, total - 1))),
       AUTO_ADVANCE_MS,
     );
+  };
 
   const handleAnswer = async (optionIdx: number) => {
     const qIndex = currentQ;
@@ -129,9 +135,11 @@ export default function QuizScreen() {
     setSubmitting(true);
     setSubmitError('');
     // Snapshot for the celebration diff (cached; never blocks submitting).
-    const before = await queryClient
-      .fetchQuery({ queryKey: learnerKeys.gamification, queryFn: learnerApi.gamification })
-      .catch(() => undefined);
+    const before = settings.rewards
+      ? await queryClient
+          .fetchQuery({ queryKey: learnerKeys.gamification, queryFn: learnerApi.gamification })
+          .catch(() => undefined)
+      : undefined;
     try {
       const res = await quizApi.complete(
         quiz.quizId,
@@ -141,6 +149,7 @@ export default function QuizScreen() {
       // Progress, XP and the next attempt all changed on the server.
       void queryClient.invalidateQueries({ queryKey: ['learner'] });
       queryClient.removeQueries({ queryKey: quizKeys.start(lessonId) });
+      if (!settings.rewards) return;
       // Reward moment — optional; never blocks the result.
       try {
         const g = await queryClient.fetchQuery({
@@ -167,7 +176,7 @@ export default function QuizScreen() {
 
   return (
     <>
-      {celebration && <Celebration data={celebration} onContinue={() => setCelebration(null)} />}
+      {celebration && !quietReward && <Celebration data={celebration} onContinue={() => setCelebration(null)} />}
       <div className="mx-auto max-w-2xl space-y-8">
         {!isOnline && (
           <div
@@ -200,8 +209,13 @@ export default function QuizScreen() {
           <div className="glass-card p-8 text-center">
             <LearningCompanion state="success" size={96} className="mx-auto" />
             <h1 className="mb-2 text-2xl font-bold text-purple-200">Quiz Complete!</h1>
-            <p className="text-3xl font-bold text-purple-100">{completion.score}%</p>
+            <p className="text-3xl font-bold text-purple-100">{Math.round(completion.score)}%</p>
             <p className="mt-2 text-purple-300">Great effort! Keep up the good work.</p>
+            {celebration && quietReward && (
+              <p className="mt-2 text-purple-100" data-testid="quiet-reward">
+                {rewardLine(celebration)}
+              </p>
+            )}
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"

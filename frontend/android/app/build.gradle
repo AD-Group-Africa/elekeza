@@ -1,4 +1,4 @@
-﻿def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
@@ -23,9 +23,7 @@ android {
     }
     signingConfigs {
         release {
-            
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : null
-if (keystorePropertiesFile.exists()) {
+            if (keystorePropertiesFile.exists()) {
                 storeFile file(keystoreProperties['storeFile'])
                 storePassword keystoreProperties['storePassword']
                 keyAlias keystoreProperties['keyAlias']
@@ -36,9 +34,8 @@ if (keystorePropertiesFile.exists()) {
 
     buildTypes {
         release {
-            
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : null
-minifyEnabled false
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }

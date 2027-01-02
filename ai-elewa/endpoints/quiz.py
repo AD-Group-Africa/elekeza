@@ -7,7 +7,10 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 import config
+from utils.style_names import lesson_for_provider, style_label
 from ai_client import complete
+from utils.guardrails import reply_problem
+from utils.language import language_rules
 from models.requests import QuizGenerateRequest, AdaptiveResponseRequest, WrongAnswerFlowRequest
 from models.responses import (
     QuizResponse, QuizQuestion, QuizOption,
@@ -37,28 +40,28 @@ def _profile_label(request) -> str:
 # ---------------------------------------------------------------------------
 
 QUIZ_SYSTEM_PROMPT = """
-You are a quiz generation assistant for learners with cognitive disabilities.
-You will be given a simplified lesson and a learner profile.
+You are a quiz generation assistant for school learners.
+You will be given a simplified lesson and a writing style.
 Your job is to generate multiple choice questions that test understanding of
 the lesson content — not memory of exact wording.
 
 QUESTION RULES:
 - Questions must be answerable from the lesson content only.
 - Questions must use the same simplified language as the lesson — match the
-  reading level and vocabulary of the profile.
+  reading level and vocabulary of the style.
 - Each question must have exactly 4 options: id "a", "b", "c", "d".
 - Only one option is correct.
 - The explanation must say WHY the correct answer is right, in simple terms.
 - Never use trick questions or double negatives.
 - Space the questions across different sections of the lesson.
 
-PROFILE-SPECIFIC RULES:
-- dyslexia: short question text (max 12 words), simple vocabulary, active voice.
-- adhd: engaging question openings, varied question types, keep it punchy.
-- autism: literal factual questions only, no ambiguity, no figurative language.
-- intellectual_disability: max 8 words per question, only common vocabulary,
+STYLE RULES (apply only the style you are given):
+- clear_text: short question text (max 12 words), simple vocabulary, active voice.
+- quick_start: engaging question openings, varied question types, keep it punchy.
+- literal: literal factual questions only, no ambiguity, no figurative language.
+- small_steps: max 8 words per question, only common vocabulary,
   options max 5 words each.
-- For comorbid profiles: apply the stricter vocabulary rule and the more
+- For combined styles: apply the stricter vocabulary rule and the more
   engaging structure rule where compatible.
 
 You must respond with ONLY a valid JSON object. No markdown fences, no extra text.
@@ -82,11 +85,34 @@ You must respond with ONLY a valid JSON object. No markdown fences, no extra tex
 """
 
 
+# Added for Kiswahili lessons only.
+QUIZ_LANGUAGE_RULES = """
+- Ask with everyday question words: nini, nani, wapi, lini, kwa nini, vipi, gani.
+  Good: "Mvua hutoka wapi?"  Bad: "Bainisha chanzo cha mvua."
+- Avoid "isipokuwa" and "si sahihi" in questions. Ask for the right answer.
+- Options must agree with the noun class in the question, so grammar does not give the answer away.
+"""
+
+
+def _require_safe(reply: str, source: str, stage: str) -> None:
+    """The backend shows its own wording when this fails."""
+    problem = reply_problem(reply, source)
+    if problem:
+        logger.warning(f"AI reply withheld at {stage}: {problem}")
+        raise AIServiceError(ErrorResponse(
+            error_code=ERROR_SCHEMA_INVALID, message=f"AI reply {problem}.", stage=stage))
+
+
+def _lesson_text(lesson: dict) -> str:
+    """The words the learner reads, for language detection."""
+    sections = [s for s in lesson.get("sections") or [] if isinstance(s, dict)]
+    return " ".join([str(lesson.get("title", ""))] + [f"{s.get('heading', '')} {s.get('body', '')}" for s in sections])
+
+
 def _build_quiz_user_prompt(request: QuizGenerateRequest) -> str:
-    lesson_dict = request.lesson_json.copy()
-    lesson_dict.pop("stage_flags", None)
+    lesson_dict = lesson_for_provider(request.lesson_json)
     profile = _profile_label(request)
-    return f"""LEARNER PROFILE: {profile}
+    return f"""WRITING STYLE: {style_label(profile)}
 LANGUAGE LEVEL: {request.learner_context.language_level}
 NUMBER OF QUESTIONS REQUIRED: {request.num_questions}
 
@@ -148,7 +174,7 @@ async def quiz_generate(request: QuizGenerateRequest):
     try:
         profile = _profile_label(request)
         raw_response = await complete(
-            system_prompt=QUIZ_SYSTEM_PROMPT,
+            system_prompt=QUIZ_SYSTEM_PROMPT + language_rules(_lesson_text(request.lesson_json), QUIZ_LANGUAGE_RULES),
             user_prompt=_build_quiz_user_prompt(request),
             model=config.QUIZ_MODEL,
             temperature=config.TEMPERATURE_QUIZ,
@@ -175,13 +201,13 @@ async def quiz_generate(request: QuizGenerateRequest):
 # ---------------------------------------------------------------------------
 
 ADAPTIVE_SYSTEM_PROMPT_BASE = """
-You are an adaptive learning assistant for learners with cognitive disabilities.
+You are an adaptive learning assistant for school learners.
 You will receive information about a quiz question, the learner's answer,
 whether it was correct, and the difficulty decision the system has already
 made for the learner's next step.
 
 Your ONLY job is:
-1. Write a short, encouraging learner_message appropriate to the profile and
+1. Write a short, encouraging learner_message appropriate to the writing style and
    consistent with the decision provided to you.
 
 The decision (easier / same / harder / revisit) is made by the system. Do not
@@ -189,11 +215,11 @@ question it, do not output a different decision, and do not add any field
 other than learner_message.
 
 LEARNER MESSAGE RULES:
-- dyslexia: short sentences (max 12 words), positive tone, active voice.
-- adhd: punchy, energetic, 1-2 sentences max.
-- autism: literal, factual, no emotional language, state what happens next.
-- intellectual_disability: max 8 words per sentence, simple vocabulary, warm tone.
-- For comorbid: apply stricter vocabulary, more direct structure.
+- clear_text: short sentences (max 12 words), positive tone, active voice.
+- quick_start: punchy, energetic, 1-2 sentences max.
+- literal: literal, factual, no emotional language, state what happens next.
+- small_steps: max 8 words per sentence, simple vocabulary, warm tone.
+- For combined styles: apply stricter vocabulary, more direct structure.
 
 You must respond with ONLY a valid JSON object. No markdown, no extra text.
 
@@ -216,7 +242,7 @@ def _build_adaptive_user_prompt(request: AdaptiveResponseRequest, directive: str
         rule=rule,
     )
 
-    return f"""LEARNER PROFILE: {profile}
+    return f"""WRITING STYLE: {style_label(profile)}
 LANGUAGE LEVEL: {request.learner_context.language_level}
 
 QUESTION: {request.question}
@@ -283,7 +309,8 @@ async def adaptive_response(request: AdaptiveResponseRequest):
         wall_start = time.monotonic()
 
         raw_response = await complete(
-            system_prompt=ADAPTIVE_SYSTEM_PROMPT_BASE,
+            system_prompt=ADAPTIVE_SYSTEM_PROMPT_BASE
+            + language_rules(f"{request.question} {request.selected_option}"),
             user_prompt=_build_adaptive_user_prompt(request, directive),
             model=config.ADAPTIVE_MODEL,
             temperature=config.TEMPERATURE_ADAPTIVE,
@@ -298,6 +325,7 @@ async def adaptive_response(request: AdaptiveResponseRequest):
             logger.warning(f"Adaptive response exceeded 800ms target: {wall_latency_ms:.0f}ms")
 
         data = _parse_adaptive_response(raw_response)
+        _require_safe(data["learner_message"], request.question, stage="adaptive_response")
 
         return AdaptiveResponse(
             learner_message=data["learner_message"],
@@ -324,24 +352,24 @@ async def adaptive_response(request: AdaptiveResponseRequest):
 # ---------------------------------------------------------------------------
 
 REEXPLAIN_SYSTEM_PROMPT = """
-You are a re-explanation assistant for learners with cognitive disabilities.
+You are a re-explanation assistant for school learners.
 A learner answered a quiz question incorrectly. You will be given the question
 and the lesson section it came from.
 
-Your job is to re-explain the concept clearly, using profile-appropriate language.
+Your job is to re-explain the concept clearly, using the writing style you are given.
 
 RULES:
-- dyslexia: short sentences (max 12 words), simple vocabulary, active voice.
-- adhd: hook opening, punchy sentences, 3-4 sentences max.
-- autism: literal, factual, structured. State the fact, explain why, give one example.
-- intellectual_disability: max 8 words per sentence, 1000 common words, warm tone.
+- clear_text: short sentences (max 12 words), simple vocabulary, active voice.
+- quick_start: hook opening, punchy sentences, 3-4 sentences max.
+- literal: literal, factual, structured. State the fact, explain why, give one example.
+- small_steps: max 8 words per sentence, 1000 common words, warm tone.
 
 Return ONLY the re-explanation as a plain string. No JSON. No labels. No preamble.
 Just the re-explanation text the learner will read.
 """
 
 REATTEMPT_SYSTEM_PROMPT = """
-You are a question regeneration assistant for learners with cognitive disabilities.
+You are a question regeneration assistant for school learners.
 A learner answered a quiz question incorrectly. Generate a NEW version of the same
 question — testing the same concept but using different wording.
 
@@ -350,10 +378,10 @@ RULES:
 - Use simpler wording than the original if possible.
 - Provide exactly 4 options: a, b, c, d.
 - Only one option is correct.
-- dyslexia: max 12 words in question, active voice.
-- adhd: punchy opening, engaging phrasing.
-- autism: literal, unambiguous, factual.
-- intellectual_disability: max 8 words in question, max 5 words per option.
+- clear_text: max 12 words in question, active voice.
+- quick_start: punchy opening, engaging phrasing.
+- literal: literal, unambiguous, factual.
+- small_steps: max 8 words in question, max 5 words per option.
 
 Return ONLY a plain string — the question followed by the options, like this:
 Question: [question text]
@@ -373,7 +401,7 @@ async def wrong_answer_flow(request: WrongAnswerFlowRequest):
         profiles = request.learner_context.cognitive_profiles
         profile = profiles[0] if len(profiles) == 1 else f"{profiles[0]}+{profiles[1]}"
 
-        reexplain_prompt = f"""LEARNER PROFILE: {profile}
+        reexplain_prompt = f"""WRITING STYLE: {style_label(profile)}
 LANGUAGE LEVEL: {request.learner_context.language_level}
 
 ORIGINAL QUESTION: {request.question}
@@ -384,7 +412,7 @@ LESSON SECTION CONTENT:
 Re-explain the concept from this section clearly for this learner.
 """
 
-        reattempt_prompt = f"""LEARNER PROFILE: {profile}
+        reattempt_prompt = f"""WRITING STYLE: {style_label(profile)}
 LANGUAGE LEVEL: {request.learner_context.language_level}
 
 ORIGINAL QUESTION: {request.question}
@@ -395,11 +423,13 @@ LESSON SECTION CONTENT:
 Generate a new version of this question testing the same concept.
 """
 
+        language = language_rules(f"{request.section_content} {request.question}")
+
         # Fire both calls concurrently — never sequential
         parallel_start = time.monotonic()
 
         re_explanation_task = complete(
-            system_prompt=REEXPLAIN_SYSTEM_PROMPT,
+            system_prompt=REEXPLAIN_SYSTEM_PROMPT + language,
             user_prompt=reexplain_prompt,
             model=config.STAGE2_MODEL,
             temperature=config.TEMPERATURE_SIMPLIFY,
@@ -408,7 +438,7 @@ Generate a new version of this question testing the same concept.
         )
 
         reattempt_task = complete(
-            system_prompt=REATTEMPT_SYSTEM_PROMPT,
+            system_prompt=REATTEMPT_SYSTEM_PROMPT + language,
             user_prompt=reattempt_prompt,
             model=config.STAGE3_MODEL,
             temperature=config.TEMPERATURE_QUIZ,
@@ -427,6 +457,9 @@ Generate a new version of this question testing the same concept.
             f"Wrong answer flow — both calls completed in {parallel_latency_ms:.0f}ms "
             f"(parallel, not sequential)"
         )
+
+        for text in (re_explanation, reattempt_question):
+            _require_safe(text, reexplain_prompt, stage="wrong_answer_flow")
 
         return WrongAnswerFlowResponse(
             re_explanation=re_explanation.strip(),

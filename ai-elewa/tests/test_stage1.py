@@ -51,8 +51,8 @@ def test_profile_file_nonempty(profile):
 def test_comorbid_dyslexia_adhd_contains_both_profiles():
     ctx = make_context(["dyslexia", "adhd"])
     result = build_system_prompt(ctx)
-    assert "DYSLEXIA" in result.upper()
-    assert "ADHD" in result.upper()
+    assert "RULES FROM clear_text STYLE" in result
+    assert "RULES FROM quick_start STYLE" in result
     assert "profile_merged" not in result  # stage_flags not in system prompt
     assert len(result) > 200
 
@@ -60,16 +60,16 @@ def test_comorbid_dyslexia_adhd_contains_both_profiles():
 def test_comorbid_dyslexia_adhd_contains_priority_note():
     ctx = make_context(["dyslexia", "adhd"])
     result = build_system_prompt(ctx)
-    # The merge note mentions ADHD taking priority for sentence rhythm
-    assert "ADHD" in result
+    # The merge note says quick_start takes priority for sentence rhythm
+    assert "Sentence rhythm from quick_start takes priority" in result
     assert "PRIORITY" in result.upper() or "priority" in result
 
 
 def test_comorbid_autism_id_contains_both_profiles():
     ctx = make_context(["autism", "intellectual_disability"])
     result = build_system_prompt(ctx)
-    assert "AUTISM" in result.upper()
-    assert "INTELLECTUAL_DISABILITY" in result.upper() or "INTELLECTUAL DISABILITY" in result.upper()
+    assert "RULES FROM literal STYLE" in result
+    assert "RULES FROM small_steps STYLE" in result
     assert len(result) > 200
 
 
@@ -82,11 +82,11 @@ def test_comorbid_autism_id_contains_priority_note():
 def test_comorbid_profile_label_in_context_block():
     ctx = make_context(["dyslexia", "adhd"])
     result = build_system_prompt(ctx)
-    assert "dyslexia+adhd" in result
+    assert "Writing Style: clear_text+quick_start" in result
 
 
 def test_single_profile_not_labelled_as_comorbid():
     ctx = make_context(["dyslexia"])
     result = build_system_prompt(ctx)
-    assert "Comorbid" not in result
+    assert "Combined" not in result
 

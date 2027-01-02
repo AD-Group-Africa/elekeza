@@ -12,6 +12,7 @@ import com.elekeza.backend.common.EmailProvider
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.Base64
 
@@ -26,7 +27,7 @@ class AuthService(
 ) {
     private val log = LoggerFactory.getLogger(AuthService::class.java)
 
-    fun register(req: RegisterRequest): User {
+    fun register(req: RegisterRequest, role: UserRole = UserRole.STUDENT): User {
         val emailClean = req.email.lowercase().trim()
         if (!EMAIL_PATTERN.matches(emailClean)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid email address is required")
@@ -53,7 +54,7 @@ class AuthService(
             email = emailClean,
             name = req.name.trim(),
             password = passwordEncoder.encode(password),
-            role = UserRole.STUDENT,
+            role = role,
             gender = req.gender,
             phone = req.phone
         )
@@ -71,6 +72,14 @@ class AuthService(
             // Deactivated by the school. Deliberately the SAME message as a
             // wrong password so account status is not revealed to strangers.
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password")
+        }
+        // Checked only after the password matched, so it reveals nothing to strangers.
+        val expiresAt = user.tempPasswordExpiresAt
+        if (user.mustChangePassword && expiresAt != null && expiresAt.isBefore(Instant.now())) {
+            throw ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "This temporary password has expired. Ask your school for a new one."
+            )
         }
         // Platform-admin school lifecycle: pending/suspended schools cannot
         // sign in with a school admin account until approved/reactivated.
@@ -95,11 +104,24 @@ class AuthService(
      * calling endpoint's response is uniform in every case — no enumeration.
      */
     fun forgotPassword(email: String) {
-        val emailClean = email.lowercase().trim()
+        val user = userRepository.findByEmail(email.lowercase().trim()) ?: return  // uniform behaviour
+        if (!sendPasswordResetLink(user)) {
+            // Keep the HTTP response uniform for known and unknown addresses:
+            // throwing 500 only for registered emails would enumerate accounts.
+            // Operators diagnose delivery failure from this server-side log.
+            log.error("Password reset email was not delivered for user {}", user.id)
+        }
+    }
+
+    /**
+     * Issues a fresh single-use reset link and emails it. Returns false when it
+     * could not be delivered, including for generated logins with no mailbox.
+     */
+    fun sendPasswordResetLink(user: User): Boolean {
+        if (GeneratedEmailAddresses.isGenerated(user.email)) return false
         val frontendUrl =
             (System.getenv("FRONTEND_URL") ?: System.getProperty("frontend.url")
                 ?: "http://localhost:3000").trim().trimEnd('/')
-        val user = userRepository.findByEmail(emailClean) ?: return  // uniform behaviour
 
         // One live token per user: issuing a new one invalidates the old.
         passwordResetTokenRepository.deleteByUserId(user.id)
@@ -113,12 +135,41 @@ class AuthService(
             )
         )
 
-        val sent = emailProvider.sendPasswordReset(emailClean, "$frontendUrl/reset-password?token=$rawToken")
-        if (!sent) {
-            // Keep the HTTP response uniform for known and unknown addresses:
-            // throwing 500 only for registered emails would enumerate accounts.
-            // Operators diagnose delivery failure from this server-side log.
-            log.error("Password reset email delivery failed for user {} (provider failure)", user.id)
+        return emailProvider.sendPasswordReset(user.email, "$frontendUrl/reset-password?token=$rawToken")
+    }
+
+    /** Signed-in password change; also how a temporary password is replaced. */
+    fun changePassword(userId: Long, currentPassword: String, newPassword: String): User {
+        val user = userRepository.findById(userId).orElseThrow {
+            ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated")
+        }
+        if (!passwordEncoder.matches(currentPassword, user.password)) {
+            // 400, not 401: the session is valid, and clients treat 401 as signed out.
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Your current password is not correct")
+        }
+        requireAcceptablePassword(newPassword)
+        if (passwordEncoder.matches(newPassword, user.password)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a password that is different from your current one")
+        }
+        setPersonalPassword(user, newPassword)
+        passwordResetTokenRepository.deleteByUserId(user.id)
+        log.info("Password changed by user {}", user.id)
+        return user
+    }
+
+    private fun setPersonalPassword(user: User, newPassword: String) {
+        user.password = passwordEncoder.encode(newPassword)
+        user.mustChangePassword = false
+        user.tempPasswordExpiresAt = null
+        userRepository.save(user)
+    }
+
+    private fun requireAcceptablePassword(newPassword: String) {
+        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least $MIN_PASSWORD_LENGTH characters")
+        }
+        if (!newPassword.any { it.isLetter() } || !newPassword.any { it.isDigit() }) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must contain at least one letter and one number")
         }
     }
 
@@ -128,12 +179,7 @@ class AuthService(
      * user. (Refresh-token revocation happens in the controller.)
      */
     fun resetPassword(token: String, newPassword: String): User {
-        if (newPassword.length < MIN_PASSWORD_LENGTH) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least $MIN_PASSWORD_LENGTH characters")
-        }
-        if (!newPassword.any { it.isLetter() } || !newPassword.any { it.isDigit() }) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must contain at least one letter and one number")
-        }
+        requireAcceptablePassword(newPassword)
         val failure = ResponseStatusException(
             HttpStatus.BAD_REQUEST,
             "This password reset link is invalid or has expired. Please request a new one."
@@ -150,8 +196,7 @@ class AuthService(
             usedAt = OffsetDateTime.now(),
         )
         passwordResetTokenRepository.save(consumed)
-        user.password = passwordEncoder.encode(newPassword)
-        userRepository.save(user)
+        setPersonalPassword(user, newPassword)
         // Invalidate any other outstanding reset tokens for this user.
         passwordResetTokenRepository.deleteByUserId(user.id)
         log.info("Password reset completed for user {}", user.id)

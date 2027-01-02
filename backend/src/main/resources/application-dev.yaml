@@ -51,6 +51,8 @@ app:
     # browsers send Origin on cross-port XHR, and CORS rejections look like
     # opaque 403s that masquerade as "Invalid email or password".
     allowed-origins: http://localhost:3000,http://localhost:3100,http://localhost:3005,http://192.168.1.25:3100
+    # phones and tablets on the same Wi-Fi, for testing the app on a real device
+    allowed-origin-patterns: "http://192.168.*:[3000,3100];http://10.*:[3000,3100];http://172.*:[3000,3100]"
   secure-cookies: false
   # Dev/E2E only: the automated suite performs many logins from one IP in
   # quick succession, which the production limiter (5/60s) treats as an
@@ -67,6 +69,10 @@ mpesa:
   shortcode: ${MPESA_SHORTCODE:174379}
   callback-url: ${MPESA_CALLBACK_URL:http://localhost:8085/api/payments/callback}
   environment: sandbox
+
+# mock: no real prompt is sent. live: uses the MPESA_* keys above against Safaricom's sandbox.
+fees:
+  mpesa-mode: ${FEES_MPESA_MODE:mock}
 
 management:
   health:

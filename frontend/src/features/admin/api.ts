@@ -9,6 +9,23 @@ export interface StaffMember {
   phone?: string | null;
 }
 
+/** Whether a guardian has agreed to one learner's data being processed. */
+export interface LearnerConsent {
+  learnerId: number;
+  learnerName: string;
+  status: 'GIVEN' | 'MISSING' | 'WITHDRAWN';
+  guardians: Array<{ id: number; name: string }>;
+}
+
+/** A temporary password the school just issued; returned once. */
+export interface TemporaryPassword {
+  userId: number;
+  name: string;
+  email: string;
+  tempPassword: string;
+  expiresAt: string;
+}
+
 /** GET /api/analytics/admin — school headline numbers. */
 export interface SchoolStats {
   totalTeachers?: number;
@@ -166,14 +183,78 @@ export interface AiUsageSummary {
     pricingConfigured: boolean;
     unpricedRequests: number;
   };
-  byProvider: Array<{ provider: string; requests: number; successful: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
-  byModel: Array<{ provider: string; model: string; requests: number; successful: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
-  byModule: Array<{ module: string; requests: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
-  bySchool: Array<{ institutionId: number | null; requests: number; successful: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; unpricedRequests: number; avgLatencyMs: number | null }>;
-  byUser: Array<{ userId: number | null; requests: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null }>;
-  overTime: Array<{ date: string; requests: number; failed: number; inputTokens: number | null; outputTokens: number | null; estimatedCostUsd: number | null; avgLatencyMs: number | null }>;
-  unusualConsumption: Array<{ institutionId?: number | null; userId?: number | null; metric: string; today: number; baselineAverage?: number; reason: string }>;
-  quotas: Array<{ institutionId: number | null; dailyRequestLimit: number | null; monthlyTokenLimit: number | null; updatedAt: string }>;
+  byProvider: Array<{
+    provider: string;
+    requests: number;
+    successful: number;
+    failed: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    estimatedCostUsd: number | null;
+    avgLatencyMs: number | null;
+  }>;
+  byModel: Array<{
+    provider: string;
+    model: string;
+    requests: number;
+    successful: number;
+    failed: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    estimatedCostUsd: number | null;
+    avgLatencyMs: number | null;
+  }>;
+  byModule: Array<{
+    module: string;
+    requests: number;
+    failed: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    estimatedCostUsd: number | null;
+    avgLatencyMs: number | null;
+  }>;
+  bySchool: Array<{
+    institutionId: number | null;
+    requests: number;
+    successful: number;
+    failed: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    estimatedCostUsd: number | null;
+    unpricedRequests: number;
+    avgLatencyMs: number | null;
+  }>;
+  byUser: Array<{
+    userId: number | null;
+    requests: number;
+    failed: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    estimatedCostUsd: number | null;
+  }>;
+  overTime: Array<{
+    date: string;
+    requests: number;
+    failed: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    estimatedCostUsd: number | null;
+    avgLatencyMs: number | null;
+  }>;
+  unusualConsumption: Array<{
+    institutionId?: number | null;
+    userId?: number | null;
+    metric: string;
+    today: number;
+    baselineAverage?: number;
+    reason: string;
+  }>;
+  quotas: Array<{
+    institutionId: number | null;
+    dailyRequestLimit: number | null;
+    monthlyTokenLimit: number | null;
+    updatedAt: string;
+  }>;
 }
 
 export interface DeliveryRow {
@@ -208,7 +289,14 @@ export interface BackupStatus {
   status: string;
   latestBackupAt: string | null;
   retentionNote: string;
-  backups: Array<{ fileName: string; sizeBytes: number; modifiedAt: string; ageHours: number; checksumFilePresent: boolean; checksumVerified: boolean | null }>;
+  backups: Array<{
+    fileName: string;
+    sizeBytes: number;
+    modifiedAt: string;
+    ageHours: number;
+    checksumFilePresent: boolean;
+    checksumVerified: boolean | null;
+  }>;
 }
 
 export interface ReconciliationEvent {
@@ -259,12 +347,23 @@ export const adminApi = {
     apiClient.patch(`${staffBase(institutionId)}/${staffId}/active`, null, { params: { active } }),
   requestStaffReset: (institutionId: number, staffId: number) =>
     apiClient.post(`${staffBase(institutionId)}/${staffId}/password-reset`),
+  /** Works for this school's learners, guardians and teachers. */
+  issueTemporaryPassword: (institutionId: number, userId: number) =>
+    apiClient.post<TemporaryPassword>(`${staffBase(institutionId)}/${userId}/temporary-password`).then((r) => r.data),
   // learners import
   importStudents: (institutionId: number, file: File) => {
     const form = new FormData();
     form.append('file', file);
     return apiClient.post<ImportResult>(`/institutions/${institutionId}/students/import`, form).then((r) => r.data);
   },
+  // guardian consent
+  learnerConsents: (institutionId: number) =>
+    apiClient.get<LearnerConsent[]>(`/institutions/${institutionId}/learner-consents`).then((r) => r.data ?? []),
+  recordLearnerConsent: (
+    institutionId: number,
+    learnerId: number,
+    form: { guardianId: number; given: boolean; reference: string },
+  ) => apiClient.post(`/institutions/${institutionId}/learner-consents/${learnerId}`, form),
   // guardian links
   guardianLinks: (institutionId: number, learnerId: number | string) =>
     apiClient.get<GuardianLink[]>(linksBase(institutionId, learnerId)).then((r) => r.data),
@@ -292,7 +391,8 @@ export const adminApi = {
   /** Public: creates an institution and its first SCHOOL_ADMIN. */
   registerSchool: (payload: SchoolRegistration) => apiClient.post('/institutions/register', payload),
   // platform admin operations
-  platformInstitutions: () => apiClient.get<PlatformInstitution[]>(`${platformBase}/institutions`).then((r) => r.data ?? []),
+  platformInstitutions: () =>
+    apiClient.get<PlatformInstitution[]>(`${platformBase}/institutions`).then((r) => r.data ?? []),
   approveInstitution: (id: number) => apiClient.post(`${platformBase}/institutions/${id}/approve`),
   suspendInstitution: (id: number, reason: string) =>
     apiClient.post(`${platformBase}/institutions/${id}/suspend`, null, { params: { reason } }),
@@ -306,7 +406,9 @@ export const adminApi = {
   revokeUserSessions: (id: number) => apiClient.post(`${platformBase}/users/${id}/revoke-sessions`),
   reconciliation: (status?: string) =>
     apiClient
-      .get<ReconciliationEvent[]>(`${platformBase}/payments/reconciliation`, { params: { status: status || undefined } })
+      .get<ReconciliationEvent[]>(`${platformBase}/payments/reconciliation`, {
+        params: { status: status || undefined },
+      })
       .then((r) => r.data ?? []),
   resolveReconciliation: (id: number, status: string, note?: string) =>
     apiClient.post(`${platformBase}/payments/reconciliation/${id}/resolve`, { status, note }),
@@ -318,20 +420,32 @@ export const adminApi = {
     apiClient
       .get<DeliveryRow[]>(`${platformBase}/deliveries`, { params: { channel, status: status || undefined } })
       .then((r) => r.data ?? []),
-  retrySmsDelivery: (id: number) => apiClient.post<DeliveryRow>(`${platformBase}/deliveries/sms/${id}/retry`).then((r) => r.data),
+  retrySmsDelivery: (id: number) =>
+    apiClient.post<DeliveryRow>(`${platformBase}/deliveries/sms/${id}/retry`).then((r) => r.data),
   integrations: () => apiClient.get<IntegrationHealth[]>(`${platformBase}/integrations`).then((r) => r.data ?? []),
   backupStatus: () => apiClient.get<BackupStatus>(`${platformBase}/system/backups`).then((r) => r.data),
   storageOrphans: (dryRun: boolean) =>
     apiClient
-      .get<{ dryRun: boolean; scanned: number; referenced: number; deleted: number; orphans: Array<{ key: string; size: number; lastModified: string | null }> }>(
-        `${platformBase}/storage/orphans`,
-        { params: { dryRun } },
-      )
+      .get<{
+        dryRun: boolean;
+        scanned: number;
+        referenced: number;
+        deleted: number;
+        orphans: Array<{ key: string; size: number; lastModified: string | null }>;
+      }>(`${platformBase}/storage/orphans`, { params: { dryRun } })
       .then((r) => r.data),
-  aiUsage: (params: { from?: string; to?: string; institutionId?: number; provider?: string; model?: string; module?: string }) =>
-    apiClient.get<AiUsageSummary>('/admin/ai-usage', { params }).then((r) => r.data),
-  setAiQuota: (institutionId: number | 'global', body: { dailyRequestLimit?: number | null; monthlyTokenLimit?: number | null }) =>
-    apiClient.put(`/admin/ai-usage/quotas/${institutionId}`, body),
+  aiUsage: (params: {
+    from?: string;
+    to?: string;
+    institutionId?: number;
+    provider?: string;
+    model?: string;
+    module?: string;
+  }) => apiClient.get<AiUsageSummary>('/admin/ai-usage', { params }).then((r) => r.data),
+  setAiQuota: (
+    institutionId: number | 'global',
+    body: { dailyRequestLimit?: number | null; monthlyTokenLimit?: number | null },
+  ) => apiClient.put(`/admin/ai-usage/quotas/${institutionId}`, body),
 };
 
 export const adminKeys = {
@@ -339,6 +453,7 @@ export const adminKeys = {
   learners: ['admin', 'learners'] as const,
   engagement: (institutionId: number) => ['admin', 'engagement', institutionId] as const,
   staff: (institutionId: number) => ['admin', 'staff', institutionId] as const,
+  learnerConsents: (institutionId: number) => ['admin', 'learner-consents', institutionId] as const,
   guardianLinks: (institutionId: number, learnerId: number | string) =>
     ['admin', 'guardian-links', institutionId, String(learnerId)] as const,
   platformOverview: ['admin', 'platform-overview'] as const,

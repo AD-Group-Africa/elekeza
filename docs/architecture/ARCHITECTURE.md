@@ -46,7 +46,7 @@ External callbacks enter the backend directly: M-Pesa (`/api/payments/callback`)
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 16.4.6 (webpack builds), React 19.2.3, TypeScript 5, Tailwind CSS 3, TanStack Query 5, axios 1.20, recharts 3, `next-pwa` 5.6 (Workbox), Capacitor 8.4.1 |
+| Frontend | Next.js 16.4.6 (webpack builds), React 19.2.3, TypeScript 5, Tailwind CSS 3, TanStack Query 5, axios 1.20, recharts 3, own service worker (`public/sw.js`), Capacitor 8.4.1 |
 | Backend | Kotlin 1.9.23, Spring Boot 3.2.4, Java 17 target, Spring Security, Spring Data JPA, Flyway 11.20.3, PostgreSQL JDBC 42.7.14, JJWT 0.12.5, Bucket4j 8.0.1, PDFBox 3.0.2, Apache POI 5.2.5, OpenCSV 5.9, AWS S3 SDK 2.25.60 (R2), spring-boot-starter-mail, actuator, webflux (AI client), logstash-logback-encoder 7.4 |
 | AI service | Python, FastAPI 0.115, httpx, 4-stage pipeline, providers Groq / OpenAI / Anthropic / Google, plus a deterministic mock provider |
 | Database | PostgreSQL 16+ target; H2 in PostgreSQL mode for dev and tests |
@@ -134,4 +134,4 @@ backups/           Local database dumps and mirrors (never pushed)
 6. **Two accessibility preference stores** — instant local settings and a server profile. Deliberate; unification is future work.
 7. **Legacy learner/guardian tables** — coexist with `users`-based domains; migration is future work.
 8. **Observability gaps** — health endpoints exist; no Sentry or Langfuse wiring, no alerting, no central security log.
-9. **PWA** — `next-pwa` 5.6 works and its production dependency findings were cleared by the 2026-12-30 lockfile update. It is still a legacy layer; a maintained service worker is the clean long-term replacement. Two high advisories remain in dev-only `parse5` via `jsdom`.
+9. **Offline** — `public/sw.js` keeps opened learner pages and lessons on the device. Two high advisories remain in dev-only `parse5` via `jsdom`.

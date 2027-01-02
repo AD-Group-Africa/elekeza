@@ -100,7 +100,7 @@ export default function NotificationBell() {
                     <span className="block text-sm font-medium text-purple-100">{n.title}</span>
                     <span className="mt-0.5 block text-xs text-purple-300">{n.body}</span>
                     {n.createdAt && (
-                      <span className="mt-1 block text-[10px] text-purple-400">{formatDateTime(n.createdAt)}</span>
+                      <span className="mt-1 block text-xs text-purple-400">{formatDateTime(n.createdAt)}</span>
                     )}
                   </button>
                 </li>

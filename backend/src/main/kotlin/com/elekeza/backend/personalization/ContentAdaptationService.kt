@@ -165,7 +165,10 @@ class ContentAdaptationService(
      * from that JSON so every READY lesson the learner can see is adaptable.
      */
     private fun sourceTextOf(content: Content): String {
-        content.rawText?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        // After a teacher's correction the raw text is out of date.
+        if (!LessonView.isEdited(content.simplifiedText, objectMapper)) {
+            content.rawText?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        }
         val parsed = LessonView.parseSimplified(content.simplifiedText, objectMapper)
         if (parsed.sections.isEmpty() && parsed.keyTerms.isEmpty()) return ""
         val builder = StringBuilder()

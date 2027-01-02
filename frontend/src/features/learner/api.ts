@@ -32,6 +32,9 @@ export interface Gamification {
   achievements: string[];
   /** Consecutive learning days (absent on older backends). */
   streak?: number;
+  /** For the daily goal (absent on older backends). */
+  completedToday?: number;
+  lessonsToDo?: number;
   /** Full badge catalogue, earned first (absent on older backends). */
   badges?: GamificationBadge[];
 }

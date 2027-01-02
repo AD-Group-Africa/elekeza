@@ -1,5 +1,7 @@
 package com.elekeza.backend.guardian
 
+import com.elekeza.backend.learner.newestFirst
+import com.elekeza.backend.learner.averageScore
 import com.elekeza.backend.assignments.AssignmentRepository
 import com.elekeza.backend.assignments.AssignmentStatus
 import com.elekeza.backend.assignments.AssignmentSubmissionRepository
@@ -67,7 +69,7 @@ class GuardianDigestController(
         // ── Learning ──────────────────────────────────────────────────────
         val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(learner.id)
         val completed = progress.filter { it.completed }
-        val avgScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else null
+        val avgScore = completed.averageScore()
 
         // ── Attendance ────────────────────────────────────────────────────
         // Rate now comes from the shared AttendancePolicy (Sprint 3): the old
@@ -122,7 +124,7 @@ class GuardianDigestController(
                 "lessonsCompleted" to completed.size,
                 "lessonsPending" to (progress.size - completed.size),
                 "averageScore" to avgScore,
-                "recentQuizzes" to completed.takeLast(3).map { p ->
+                "recentQuizzes" to completed.newestFirst().take(3).map { p ->
                     mapOf("date" to (p.completedAt?.toString() ?: ""), "score" to (p.quizScore ?: 0.0))
                 }
             ),

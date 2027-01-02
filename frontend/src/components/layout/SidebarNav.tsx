@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LoaderCircle, LogOut, Menu, X } from 'lucide-react';
-import { COMMON_NAV, NAV_BY_ROLE, type NavItem } from '@/config/navigation';
+import { useFamilyEnabled } from '@/features/billing/api';
+import { COMMON_NAV, menuFor, type NavItem } from '@/config/navigation';
+import { useAccessibilitySettings } from '@/features/accessibility';
 import { isRole, roleHome } from '@/lib/roles';
 import { cn } from '@/lib/cn';
 
@@ -66,7 +68,11 @@ export function SidebarNav({
   onNavigate: () => void;
   onLogout: () => void;
 }) {
-  const items = isRole(role) ? NAV_BY_ROLE[role] : [];
+  const { settings } = useAccessibilitySettings();
+  const familyEnabled = useFamilyEnabled(role === 'GUARDIAN');
+  const items = (isRole(role) ? menuFor(role, settings.fewerChoices) : []).filter(
+    (item) => !item.familyPlan || familyEnabled,
+  );
 
   return (
     <div className="flex h-full flex-col border-r border-line bg-surface p-4 backdrop-blur-md">

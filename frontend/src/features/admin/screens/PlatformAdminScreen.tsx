@@ -5,13 +5,35 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Building2, GraduationCap, Users } from 'lucide-react';
-import { Alert, Badge, Button, Card, EmptyState, LoadingState, PageHeader, Select, Switch, Tabs } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  Select,
+  Switch,
+  Tabs,
+} from '@/components/ui';
 import { useAuth } from '@/features/auth';
 import { notificationKeys, notificationsApi } from '@/features/notifications/api';
 import { formatDateTime } from '@/lib/format';
 import { adminApi, adminKeys } from '../api';
 
-type Tab = 'overview' | 'schools' | 'users' | 'ai' | 'payments' | 'deliveries' | 'ops' | 'audit' | 'flags' | 'health' | 'waitlist';
+type Tab =
+  | 'overview'
+  | 'schools'
+  | 'users'
+  | 'ai'
+  | 'payments'
+  | 'deliveries'
+  | 'ops'
+  | 'audit'
+  | 'flags'
+  | 'health'
+  | 'waitlist';
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'overview', label: 'Overview' },
   { key: 'schools', label: 'Schools' },
@@ -48,9 +70,21 @@ function Overview() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <Kpi icon={<Building2 size={24} className="text-blue-400" />} label="Total Schools" value={overview.data?.institutions ?? '—'} />
-        <Kpi icon={<Users size={24} className="text-green-400" />} label="Total Users" value={overview.data?.totalUsers ?? 0} />
-        <Kpi icon={<GraduationCap size={24} className="text-purple-400" />} label="Enrolled Learners" value={overview.data?.students ?? 0} />
+        <Kpi
+          icon={<Building2 size={24} className="text-blue-400" />}
+          label="Total Schools"
+          value={overview.data?.institutions ?? '—'}
+        />
+        <Kpi
+          icon={<Users size={24} className="text-green-400" />}
+          label="Total Users"
+          value={overview.data?.totalUsers ?? 0}
+        />
+        <Kpi
+          icon={<GraduationCap size={24} className="text-purple-400" />}
+          label="Enrolled Learners"
+          value={overview.data?.students ?? 0}
+        />
       </div>
       <Card title="Schools">
         {(schools.data ?? []).length === 0 ? (
@@ -125,7 +159,11 @@ function SchoolsPanel() {
                   </td>
                   <td className="p-2">{s.county ?? '—'}</td>
                   <td className="p-2">
-                    <Badge tone={s.status === 'APPROVED' ? 'success' : s.status === 'PENDING_APPROVAL' ? 'warning' : 'danger'}>
+                    <Badge
+                      tone={
+                        s.status === 'APPROVED' ? 'success' : s.status === 'PENDING_APPROVAL' ? 'warning' : 'danger'
+                      }
+                    >
                       {s.status}
                     </Badge>
                   </td>
@@ -170,7 +208,10 @@ function UsersPanel() {
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
   const queryClient = useQueryClient();
-  const users = useQuery({ queryKey: adminKeys.platformUsers(q, role), queryFn: () => adminApi.platformUsers({ q: q || undefined, role: role || undefined, size: 50 }) });
+  const users = useQuery({
+    queryKey: adminKeys.platformUsers(q, role),
+    queryFn: () => adminApi.platformUsers({ q: q || undefined, role: role || undefined, size: 50 }),
+  });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'platform', 'users'] });
   const setActive = useMutation({
     mutationFn: ({ id, active }: { id: number; active: boolean }) => adminApi.setUserActive(id, active),
@@ -182,8 +223,19 @@ function UsersPanel() {
       title={`Users${users.data ? ` (${users.data.total})` : ''}`}
       actions={
         <div className="flex gap-2">
-          <input aria-label="Search users" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} className={inputClass} />
-          <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className="w-auto py-1.5 text-sm">
+          <input
+            aria-label="Search users"
+            placeholder="Search name or email"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className={inputClass}
+          />
+          <Select
+            aria-label="Role"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            className="w-auto py-1.5 text-sm"
+          >
             <option value="">All roles</option>
             {['STUDENT', 'TEACHER', 'GUARDIAN', 'SCHOOL_ADMIN', 'ADMIN'].map((r) => (
               <option key={r} value={r}>
@@ -239,10 +291,8 @@ function UsersPanel() {
 }
 
 function AiUsagePanel() {
-  const today = new Date().toISOString().slice(0, 10);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const [from, setFrom] = useState(thirtyDaysAgo);
-  const [to, setTo] = useState(today);
+  const [from, setFrom] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [provider, setProvider] = useState('');
   const [model, setModel] = useState('');
   const [institutionId, setInstitutionId] = useState('');
@@ -260,13 +310,10 @@ function AiUsagePanel() {
   const usage = useQuery({ queryKey: adminKeys.aiUsage(filters), queryFn: () => adminApi.aiUsage(filters) });
   const setQuota = useMutation({
     mutationFn: () =>
-      adminApi.setAiQuota(
-        quotaSchool === 'global' ? 'global' : Number(quotaSchool),
-        {
-          dailyRequestLimit: dailyLimit ? Number(dailyLimit) : null,
-          monthlyTokenLimit: monthlyTokens ? Number(monthlyTokens) : null,
-        },
-      ),
+      adminApi.setAiQuota(quotaSchool === 'global' ? 'global' : Number(quotaSchool), {
+        dailyRequestLimit: dailyLimit ? Number(dailyLimit) : null,
+        monthlyTokenLimit: monthlyTokens ? Number(monthlyTokens) : null,
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'ai-usage'] }),
   });
   const t = usage.data?.totals;
@@ -277,11 +324,41 @@ function AiUsagePanel() {
         title="AI usage filters"
         actions={
           <div className="flex flex-wrap gap-2">
-            <input aria-label="From date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputClass} />
-            <input aria-label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputClass} />
-            <input aria-label="Provider filter" placeholder="Provider" value={provider} onChange={(e) => setProvider(e.target.value)} className={inputClass} />
-            <input aria-label="Model filter" placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} className={inputClass} />
-            <input aria-label="School filter" placeholder="School ID" value={institutionId} onChange={(e) => setInstitutionId(e.target.value)} className={inputClass} />
+            <input
+              aria-label="From date"
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              className={inputClass}
+            />
+            <input
+              aria-label="To date"
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              className={inputClass}
+            />
+            <input
+              aria-label="Provider filter"
+              placeholder="Provider"
+              value={provider}
+              onChange={(e) => setProvider(e.target.value)}
+              className={inputClass}
+            />
+            <input
+              aria-label="Model filter"
+              placeholder="Model"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              className={inputClass}
+            />
+            <input
+              aria-label="School filter"
+              placeholder="School ID"
+              value={institutionId}
+              onChange={(e) => setInstitutionId(e.target.value)}
+              className={inputClass}
+            />
           </div>
         }
       >
@@ -306,8 +383,9 @@ function AiUsagePanel() {
               />
             </div>
             <p className="text-xs text-purple-400">
-              Costs are estimates based on configured pricing, not provider invoices. {t.usageUnreportedRequests} request(s) had no provider
-              usage metadata; {t.unpricedRequests} reported request(s) had no configured price.
+              Costs are estimates based on configured pricing, not provider invoices. {t.usageUnreportedRequests}{' '}
+              request(s) had no provider usage metadata; {t.unpricedRequests} reported request(s) had no configured
+              price.
             </p>
             {(usage.data?.unusualConsumption ?? []).length > 0 && (
               <Alert tone="warning">
@@ -327,11 +405,22 @@ function AiUsagePanel() {
               {(usage.data?.overTime ?? []).length === 0 ? (
                 <p className="text-sm text-purple-300">No AI calls recorded in this range.</p>
               ) : (
-                <div className="flex h-32 items-end gap-1 overflow-x-auto" role="img" aria-label="AI requests over time bar chart">
+                <div
+                  className="flex h-32 items-end gap-1 overflow-x-auto"
+                  role="img"
+                  aria-label="AI requests over time bar chart"
+                >
                   {usage.data!.overTime.map((d) => (
-                    <div key={d.date} className="flex min-w-[18px] flex-1 flex-col items-center" title={`${d.date}: ${d.requests} requests, ${d.failed} failed`}>
-                      <div className="w-full rounded-t bg-purple-500" style={{ height: `${Math.max(2, (d.requests / maxRequests) * 100)}%` }} />
-                      <span className="mt-1 hidden text-[10px] text-purple-400 md:block">{d.date.slice(5)}</span>
+                    <div
+                      key={d.date}
+                      className="flex min-w-[18px] flex-1 flex-col items-center"
+                      title={`${d.date}: ${d.requests} requests, ${d.failed} failed`}
+                    >
+                      <div
+                        className="w-full rounded-t bg-purple-500"
+                        style={{ height: `${Math.max(2, (d.requests / maxRequests) * 100)}%` }}
+                      />
+                      <span className="mt-1 hidden text-xs text-purple-400 md:block">{d.date.slice(5)}</span>
                     </div>
                   ))}
                 </div>
@@ -421,9 +510,27 @@ function AiUsagePanel() {
           </Card>
           <Card title="Usage quotas">
             <div className="mb-3 flex flex-wrap gap-2">
-              <input aria-label="Quota school" placeholder="School ID or global" value={quotaSchool} onChange={(e) => setQuotaSchool(e.target.value)} className={inputClass} />
-              <input aria-label="Daily request limit" placeholder="Daily requests" value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} className={inputClass} />
-              <input aria-label="Monthly token limit" placeholder="Monthly tokens" value={monthlyTokens} onChange={(e) => setMonthlyTokens(e.target.value)} className={inputClass} />
+              <input
+                aria-label="Quota school"
+                placeholder="School ID or global"
+                value={quotaSchool}
+                onChange={(e) => setQuotaSchool(e.target.value)}
+                className={inputClass}
+              />
+              <input
+                aria-label="Daily request limit"
+                placeholder="Daily requests"
+                value={dailyLimit}
+                onChange={(e) => setDailyLimit(e.target.value)}
+                className={inputClass}
+              />
+              <input
+                aria-label="Monthly token limit"
+                placeholder="Monthly tokens"
+                value={monthlyTokens}
+                onChange={(e) => setMonthlyTokens(e.target.value)}
+                className={inputClass}
+              />
               <Button size="sm" onClick={() => setQuota.mutate()}>
                 Save quota
               </Button>
@@ -434,8 +541,8 @@ function AiUsagePanel() {
               <ul className="space-y-1 text-sm text-purple-200">
                 {usage.data.quotas.map((q) => (
                   <li key={q.institutionId ?? 'global'}>
-                    {q.institutionId != null ? `School ${q.institutionId}` : 'Global'}: daily {q.dailyRequestLimit ?? '∞'} requests, monthly{' '}
-                    {q.monthlyTokenLimit ?? '∞'} tokens
+                    {q.institutionId != null ? `School ${q.institutionId}` : 'Global'}: daily{' '}
+                    {q.dailyRequestLimit ?? '∞'} requests, monthly {q.monthlyTokenLimit ?? '∞'} tokens
                   </li>
                 ))}
               </ul>
@@ -450,10 +557,14 @@ function AiUsagePanel() {
 function PaymentsPanel() {
   const [status, setStatus] = useState('OPEN');
   const queryClient = useQueryClient();
-  const events = useQuery({ queryKey: adminKeys.reconciliation(status), queryFn: () => adminApi.reconciliation(status) });
+  const events = useQuery({
+    queryKey: adminKeys.reconciliation(status),
+    queryFn: () => adminApi.reconciliation(status),
+  });
   const failed = useQuery({ queryKey: ['admin', 'failed-payments'], queryFn: () => adminApi.failedPayments() });
   const resolve = useMutation({
-    mutationFn: ({ id, target, note }: { id: number; target: string; note: string }) => adminApi.resolveReconciliation(id, target, note),
+    mutationFn: ({ id, target, note }: { id: number; target: string; note: string }) =>
+      adminApi.resolveReconciliation(id, target, note),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'reconciliation'] }),
   });
   return (
@@ -461,7 +572,12 @@ function PaymentsPanel() {
       <Card
         title="Payment reconciliation queue"
         actions={
-          <Select aria-label="Event status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto py-1.5 text-sm">
+          <Select
+            aria-label="Event status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="w-auto py-1.5 text-sm"
+          >
             {['OPEN', 'RESOLVED', 'IGNORED'].map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -577,7 +693,10 @@ function DeliveriesPanel() {
   const [channel, setChannel] = useState('ALL');
   const [status, setStatus] = useState('');
   const queryClient = useQueryClient();
-  const rows = useQuery({ queryKey: adminKeys.deliveries(channel, status), queryFn: () => adminApi.deliveries(channel, status || undefined) });
+  const rows = useQuery({
+    queryKey: adminKeys.deliveries(channel, status),
+    queryFn: () => adminApi.deliveries(channel, status || undefined),
+  });
   const retry = useMutation({
     mutationFn: adminApi.retrySmsDelivery,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'deliveries'] }),
@@ -587,14 +706,24 @@ function DeliveriesPanel() {
       title="Notification deliveries"
       actions={
         <div className="flex gap-2">
-          <Select aria-label="Channel" value={channel} onChange={(e) => setChannel(e.target.value)} className="w-auto py-1.5 text-sm">
+          <Select
+            aria-label="Channel"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value)}
+            className="w-auto py-1.5 text-sm"
+          >
             {['ALL', 'SMS', 'EMAIL'].map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
           </Select>
-          <Select aria-label="Delivery status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto py-1.5 text-sm">
+          <Select
+            aria-label="Delivery status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="w-auto py-1.5 text-sm"
+          >
             <option value="">All statuses</option>
             {['QUEUED', 'SUBMITTED', 'DELIVERED', 'FAILED', 'UNKNOWN', 'SENT'].map((s) => (
               <option key={s} value={s}>
@@ -605,7 +734,9 @@ function DeliveriesPanel() {
         </div>
       }
     >
-      <p className="mb-3 text-xs text-purple-400">Recipient addresses and phone numbers are masked. Failed records are kept for diagnosis.</p>
+      <p className="mb-3 text-xs text-purple-400">
+        Recipient addresses and phone numbers are masked. Failed records are kept for diagnosis.
+      </p>
       {rows.isLoading ? (
         <LoadingState />
       ) : (rows.data ?? []).length === 0 ? (
@@ -630,7 +761,15 @@ function DeliveriesPanel() {
                   <td className="p-2">{d.recipientMasked}</td>
                   <td className="max-w-xs truncate p-2 text-xs text-purple-300">{d.preview}</td>
                   <td className="p-2">
-                    <Badge tone={d.status === 'DELIVERED' || d.status === 'SENT' || d.status === 'SUBMITTED' ? 'success' : d.status === 'FAILED' ? 'danger' : 'warning'}>
+                    <Badge
+                      tone={
+                        d.status === 'DELIVERED' || d.status === 'SENT' || d.status === 'SUBMITTED'
+                          ? 'success'
+                          : d.status === 'FAILED'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    >
                       {d.status}
                     </Badge>
                   </td>
@@ -659,7 +798,13 @@ function DeliveriesPanel() {
 }
 
 function OperationsPanel() {
-  const [orphanReport, setOrphanReport] = useState<{ dryRun: boolean; scanned: number; referenced: number; deleted: number; orphans: Array<{ key: string }> } | null>(null);
+  const [orphanReport, setOrphanReport] = useState<{
+    dryRun: boolean;
+    scanned: number;
+    referenced: number;
+    deleted: number;
+    orphans: Array<{ key: string }>;
+  } | null>(null);
   const integrations = useQuery({ queryKey: adminKeys.integrations, queryFn: adminApi.integrations });
   const backups = useQuery({ queryKey: adminKeys.backups, queryFn: adminApi.backupStatus, refetchInterval: 60_000 });
   const scan = useMutation({
@@ -689,7 +834,9 @@ function OperationsPanel() {
                     <td className="p-2">{i.name}</td>
                     <td className="p-2 font-mono text-xs">{i.selector}</td>
                     <td className="p-2">
-                      <Badge tone={i.status === 'CONFIGURED' ? 'success' : i.status === 'MOCK' ? 'warning' : 'danger'}>{i.status}</Badge>
+                      <Badge tone={i.status === 'CONFIGURED' ? 'success' : i.status === 'MOCK' ? 'warning' : 'danger'}>
+                        {i.status}
+                      </Badge>
                     </td>
                     <td className="max-w-md break-words p-2 text-xs text-purple-300">{i.notes}</td>
                   </tr>
@@ -706,13 +853,17 @@ function OperationsPanel() {
           <Alert tone="error">Could not read backup status.</Alert>
         ) : (
           <div className="space-y-3">
-            <Alert tone={backups.data.status === 'OK' ? 'success' : backups.data.status === 'MISSING' ? 'error' : 'warning'}>
+            <Alert
+              tone={backups.data.status === 'OK' ? 'success' : backups.data.status === 'MISSING' ? 'error' : 'warning'}
+            >
               Backup status: <strong>{backups.data.status}</strong>
               {backups.data.latestBackupAt ? ` · latest ${formatDateTime(backups.data.latestBackupAt)}` : ''}
             </Alert>
             <p className="text-xs text-purple-400">{backups.data.retentionNote}</p>
             {backups.data.backups.length === 0 ? (
-              <p className="text-sm text-purple-300">No database dump files found in the configured backup directory.</p>
+              <p className="text-sm text-purple-300">
+                No database dump files found in the configured backup directory.
+              </p>
             ) : (
               <table className="w-full text-sm text-purple-200">
                 <thead>
@@ -731,7 +882,11 @@ function OperationsPanel() {
                       <td className="p-2">{Math.round(b.sizeBytes / 1024)} KB</td>
                       <td className="p-2">{formatDateTime(b.modifiedAt)}</td>
                       <td className="p-2">
-                        {b.checksumVerified === true ? 'Verified' : b.checksumVerified === false ? 'MISMATCH' : 'No checksum file'}
+                        {b.checksumVerified === true
+                          ? 'Verified'
+                          : b.checksumVerified === false
+                            ? 'MISMATCH'
+                            : 'No checksum file'}
                       </td>
                     </tr>
                   ))}
@@ -752,7 +907,8 @@ function OperationsPanel() {
               size="sm"
               variant="ghost"
               onClick={() => {
-                if (window.confirm('Delete unreferenced objects older than 24 hours? This cannot be undone.')) scan.mutate(false);
+                if (window.confirm('Delete unreferenced objects older than 24 hours? This cannot be undone.'))
+                  scan.mutate(false);
               }}
             >
               Delete orphans
@@ -760,11 +916,13 @@ function OperationsPanel() {
           </div>
         }
       >
-        <p className="text-sm text-purple-300">Objects not referenced by any content row are detected after a 24-hour grace period.</p>
+        <p className="text-sm text-purple-300">
+          Objects not referenced by any content row are detected after a 24-hour grace period.
+        </p>
         {orphanReport && (
           <div className="mt-3 text-sm text-purple-200">
-            {orphanReport.dryRun ? 'Dry run' : `Deleted ${orphanReport.deleted}`}: scanned {orphanReport.scanned}, referenced {orphanReport.referenced},{' '}
-            orphans {orphanReport.orphans.length}.
+            {orphanReport.dryRun ? 'Dry run' : `Deleted ${orphanReport.deleted}`}: scanned {orphanReport.scanned},
+            referenced {orphanReport.referenced}, orphans {orphanReport.orphans.length}.
             {orphanReport.orphans.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-xs text-purple-300">
                 {orphanReport.orphans.slice(0, 20).map((o) => (
@@ -786,7 +944,12 @@ function AuditLog() {
     <Card
       title="Recent activity"
       actions={
-        <Select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto py-1.5 text-sm">
+        <Select
+          aria-label="Category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="w-auto py-1.5 text-sm"
+        >
           {AUDIT_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c || 'All categories'}
@@ -821,7 +984,9 @@ function AuditLog() {
                   <td className="p-2">{a.category}</td>
                   <td className="p-2">{a.userId ?? '—'}</td>
                   <td className="max-w-xs break-words p-2 text-xs text-purple-300">{a.detail ?? ''}</td>
-                  <td className="p-2">{a.success ? <Badge tone="success">OK</Badge> : <Badge tone="danger">Failed</Badge>}</td>
+                  <td className="p-2">
+                    {a.success ? <Badge tone="success">OK</Badge> : <Badge tone="danger">Failed</Badge>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -903,7 +1068,9 @@ function SystemHealthPanel() {
               <span>
                 {name} <span className="text-xs text-purple-400">({c.failures} recent failures)</span>
               </span>
-              <Badge tone={c.state === 'CLOSED' ? 'success' : c.state === 'OPEN' ? 'danger' : 'warning'}>{c.state}</Badge>
+              <Badge tone={c.state === 'CLOSED' ? 'success' : c.state === 'OPEN' ? 'danger' : 'warning'}>
+                {c.state}
+              </Badge>
             </li>
           ))}
         </ul>

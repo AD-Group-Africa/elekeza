@@ -4,12 +4,14 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Alert, Button, Field, TextInput } from '@/components/ui';
-import { CONNECTION_ERROR_MESSAGE, getErrorMessage, getErrorStatus, isConnectionFailure } from '@/lib/api';
 import {
-  ERASURE_FALLBACK_NOTE,
-  clearErasureNote,
-  peekErasureNote,
-} from '@/features/privacy/erasureHandoff';
+  CONNECTION_ERROR_MESSAGE,
+  getErrorCode,
+  getErrorMessage,
+  getErrorStatus,
+  isConnectionFailure,
+} from '@/lib/api';
+import { ERASURE_FALLBACK_NOTE, clearErasureNote, peekErasureNote } from '@/features/privacy/erasureHandoff';
 import { useAuth } from '../AuthProvider';
 import { AuthCard } from '../components/AuthCard';
 import { PasswordInput } from '../components/PasswordInput';
@@ -27,6 +29,8 @@ function LoginForm() {
   const erased = params.get('erased') === '1';
   const [email, setEmail] = useState(params.get('email') ?? '');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [codeNeeded, setCodeNeeded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { login } = useAuth();
@@ -52,9 +56,10 @@ function LoginForm() {
     setError('');
     setBusy(true);
     try {
-      await login(email, password); // navigates to the role's home
+      await login(email, password, codeNeeded ? { code } : undefined); // navigates to the role's home
     } catch (err) {
-      setError(loginErrorMessage(err));
+      if (getErrorCode(err) === 'MFA_REQUIRED') setCodeNeeded(true);
+      else setError(loginErrorMessage(err));
       setBusy(false);
     }
   };
@@ -93,6 +98,18 @@ function LoginForm() {
             required
           />
         </Field>
+        {codeNeeded && (
+          <Field id="login-code" label="Two-step code" hint="From your authenticator app, or a recovery code.">
+            <TextInput
+              id="login-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoComplete="one-time-code"
+              autoFocus
+              required
+            />
+          </Field>
+        )}
         <div className="text-right">
           <Link href="/forgot-password" className="text-sm text-purple-300 hover:text-purple-200">
             Forgot password?

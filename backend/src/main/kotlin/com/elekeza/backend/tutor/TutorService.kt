@@ -14,6 +14,7 @@ import com.elekeza.backend.content.ContentRepository
 import com.elekeza.backend.content.LessonView
 import com.elekeza.backend.learner.LearnerProfileRepository
 import com.elekeza.backend.learner.LessonProgressRepository
+import com.elekeza.backend.lessonsearch.LessonSearchService
 import com.elekeza.backend.mastery.MasteryEngine
 import com.elekeza.backend.quiz.QuizAttemptRepository
 import com.elekeza.backend.quiz.QuizRepository
@@ -53,6 +54,7 @@ class TutorService(
     private val auditLog: AuditLogService,
     private val engagementService: com.elekeza.backend.analytics.EngagementService,
     private val learnerProfileRepo: LearnerProfileRepository,
+    private val lessonSearch: LessonSearchService,
     /** Optional: absent when no AI provider is configured (ai.client.type unset). */
     @Autowired(required = false) private val aiClient: AiClient? = null
 ) {
@@ -79,6 +81,8 @@ class TutorService(
         private const val MAX_SESSIONS = 5_000
         private const val SESSION_TTL_MS = 30 * 60 * 1000L
         private const val MAX_LESSON_CHARS = 20_000
+        private const val MAX_TRANSLATE_CHARS = 4_000
+        private const val AI_TRANSLATION_LABEL = "AI translation, check with your teacher"
     }
 
     fun handle(user: User, req: TutorRequest): TutorResponse {
@@ -100,7 +104,7 @@ class TutorService(
             TutorAction.EXPLAIN -> {
                 val engineContent = if (req.variant == "simpler") TutorEngine.explainSimpler(title, body)
                                     else TutorEngine.explain(title, body, keyTerms)
-                val (content, source) = tryProviderReply(user, "explain", title, body, engineContent)
+                val (content, source) = tryProviderReply(user, "explain", title, body, engineContent, relatedTo = lessonId)
                 TutorResponse(action = req.action, intro = masteryIntro(user, lessonId), content = content, source = source)
             }
             TutorAction.SUMMARY -> {
@@ -109,13 +113,18 @@ class TutorService(
                 TutorResponse(action = req.action, intro = masteryIntro(user, lessonId), content = content, source = source)
             }
             TutorAction.TRANSLATE -> {
-                val text = req.text?.take(600)?.trim().orEmpty().ifBlank {
-                    body.split(Regex("(?<=[.!?])\\s+")).take(2).joinToString(" ")
+                val requested = req.text?.take(600)?.trim().orEmpty()
+                // Only lesson text goes to the provider, never words a learner typed.
+                val fromLesson = if (requested.isBlank()) body.take(MAX_TRANSLATE_CHARS) else requested.takeIf { it in body }
+                val ai = fromLesson?.takeIf { it.isNotBlank() }?.let { translateWithProvider(user, it) }
+                if (ai != null) {
+                    TutorResponse(action = req.action, content = ai, originalText = fromLesson, translatedBy = AI_TRANSLATION_LABEL, source = "provider")
+                } else {
+                    // Word-by-word dictionary: partial, and labelled as such.
+                    val text = requested.ifBlank { body.split(Regex("(?<=[.!?])\\s+")).take(2).joinToString(" ") }
+                    val (translated, by) = TutorEngine.translateToKiswahili(text)
+                    TutorResponse(action = req.action, content = translated, originalText = text, translatedBy = by)
                 }
-                // Deterministic dictionary today; a provider-backed translator
-                // plugs in here without changing the response contract.
-                val (translated, by) = TutorEngine.translateToKiswahili(text)
-                TutorResponse(action = req.action, content = translated, originalText = text, translatedBy = by)
             }
             TutorAction.DIAGRAM -> TutorResponse(
                 action = req.action,
@@ -137,7 +146,9 @@ class TutorService(
         pythonAction: String,
         title: String,
         body: String,
-        deterministicContent: String
+        deterministicContent: String,
+        /** Adds passages from related lessons. Not for a summary, which must stay about this lesson. */
+        relatedTo: Long? = null
     ): Pair<String, String> {
         val client = aiClient
         if (client !is RealAiClient) return deterministicContent to "deterministic"
@@ -148,7 +159,8 @@ class TutorService(
                 messages = listOf(
                     TutorChatMessage(role = "user", content = "Please $pythonAction this lesson: $title")
                 ),
-                lessonContext = "$title\n\n$body".take(MAX_LESSON_CHARS),
+                lessonContext = "$title\n\n$body".take(MAX_LESSON_CHARS) +
+                    relatedTo?.let { lessonSearch.relatedForTutor(user, it) }.orEmpty(),
                 currentAction = pythonAction
             )
             val result = client.tutorChat(request)
@@ -158,6 +170,22 @@ class TutorService(
                 result.reply to "provider"
             }
         }.getOrElse { deterministicContent to "deterministic" }
+        }
+    }
+
+    /** Null when no live provider is configured or it could not translate. */
+    private fun translateWithProvider(user: User, text: String): String? {
+        val client = aiClient as? RealAiClient ?: return null
+        return com.elekeza.backend.aiusage.AiUsageContext.with("TUTOR", user.id, user.institutionId) {
+            runCatching {
+                client.tutorChat(
+                    TutorChatRequest(
+                        learnerContext = buildLearnerContext(user),
+                        messages = listOf(TutorChatMessage(role = "user", content = "Please translate this text:\n\n$text")),
+                        currentAction = "translate",
+                    )
+                ).takeUnless { it.fallback || it.reply.isBlank() }?.reply
+            }.getOrNull()
         }
     }
 

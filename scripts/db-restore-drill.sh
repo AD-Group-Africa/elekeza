@@ -10,11 +10,11 @@
 # or development database, and it removes its containers on exit.
 #
 # Usage:  bash scripts/db-restore-drill.sh [image]
-#         image defaults to postgres:16-alpine
+#         image defaults to pgvector/pgvector:pg16
 # =============================================================================
 set -euo pipefail
 
-IMAGE="${1:-postgres:16-alpine}"
+IMAGE="${1:-pgvector/pgvector:pg16}"
 SRC_PORT=55433
 DST_PORT=55434
 SRC_CT=elekeza-drill-src

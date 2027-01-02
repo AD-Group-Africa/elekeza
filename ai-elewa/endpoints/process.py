@@ -9,6 +9,7 @@ from pipeline.stage3_verify import verify
 from pipeline.stage4_concepts import extract_concepts, measure_readability, standardise_visual_hints
 from models.errors import AIServiceError, ErrorResponse, ERROR_EMPTY_CONTENT, ERROR_OVERSIZED, ERROR_NON_ENGLISH
 from utils.error_handler import error_json_response
+from utils.language import detect_language
 from utils.learner_messages import attach_learner_message
 import config
 
@@ -55,7 +56,7 @@ async def process_file(request: ProcessRequest):
         )
 
         # Run pipeline
-        system_prompt = build_system_prompt(learner_context)
+        system_prompt = build_system_prompt(learner_context, detect_language(raw_text))
         lesson = await simplify(system_prompt, raw_text, learner_context)
         lesson = await verify(lesson, raw_text, learner_context)
         lesson = extract_concepts(lesson)

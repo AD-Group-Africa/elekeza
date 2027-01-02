@@ -51,7 +51,8 @@ test-backend:
   image: eclipse-temurin:17-jdk
   <<: *cache-gradle
   services:
-    - postgres:16-alpine
+    - name: pgvector/pgvector:pg16
+      alias: postgres
     - redis:7-alpine
   variables:
     POSTGRES_DB: elekeza_test

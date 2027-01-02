@@ -21,7 +21,7 @@ const COLUMNS: Array<[string, boolean, string]> = [
   ['firstName', true, 'Any'],
   ['lastName', true, 'Any'],
   ['grade', false, 'Grade 1–12, PP1, PP2'],
-  ['sneType', false, 'DYSLEXIA | ADHD | AUTISM | INTELLECTUAL_DISABILITY | NONE'],
+  ['sneType', false, 'DYSLEXIA | ADHD | AUTISM | INTELLECTUAL_DISABILITY | DYSCALCULIA | NONE'],
   ['guardianEmail', false, 'Parent email — for progress notifications'],
   ['guardianPhone', false, 'E.g. +254712345678'],
   ['guardianName', false, 'Full name of parent/guardian'],

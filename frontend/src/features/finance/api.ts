@@ -123,9 +123,6 @@ export const financeApi = {
   receipt: (paymentId: number) => apiClient.get<ReceiptInfo>(`/finance/receipts/${paymentId}`).then((r) => r.data),
   summary: (periodId?: number) =>
     apiClient.get<FinanceSummary>('/finance/summary', { params: { periodId } }).then((r) => r.data),
-  /** School subscription via M-Pesa STK push. */
-  subscriptionStkPush: (phone: string, amount: number) =>
-    apiClient.post('/payments/stkpush', { phone, amount }).then((r) => r.data),
 };
 
 export const financeKeys = {

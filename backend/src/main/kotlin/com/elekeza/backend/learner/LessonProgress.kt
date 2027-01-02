@@ -35,3 +35,11 @@ data class LessonProgress(
     @Column(name = "created_at", updatable = false)
     val createdAt: LocalDateTime = LocalDateTime.now()
 )
+
+/** Average quiz score, or null when none of these lessons has a score. */
+fun List<LessonProgress>.averageScore(): Double? =
+    mapNotNull { it.quizScore }.takeIf { it.isNotEmpty() }?.average()
+
+/** Latest finished lesson first. */
+fun List<LessonProgress>.newestFirst(): List<LessonProgress> =
+    sortedByDescending { it.completedAt ?: it.createdAt }

@@ -5,6 +5,8 @@ from pydantic import ValidationError
 import config
 from ai_client import complete
 from models.requests import LearnerContext
+from utils.language import language_rules
+from utils.style_names import lesson_for_provider
 from models.responses import LessonJSON, Section
 from models.errors import AIServiceError, ErrorResponse, ERROR_SCHEMA_INVALID
 
@@ -76,9 +78,8 @@ async def verify(
     )
 
     # Serialise current lesson for the verification prompt
-    lesson_dict = lesson_json.model_dump()
-    # Remove stage_flags from what we send — model doesn't need to see them
-    lesson_dict.pop("stage_flags", None)
+    # Without stage_flags or the learner's profile: the check needs neither
+    lesson_dict = lesson_for_provider(lesson_json.model_dump())
 
     user_prompt = f"""ORIGINAL SOURCE TEXT:
 {raw_text}
@@ -91,7 +92,7 @@ Return your findings as the JSON object described in the system prompt.
 """
 
     raw_response = await complete(
-        system_prompt=VERIFY_PROMPT,
+        system_prompt=VERIFY_PROMPT + language_rules(raw_text),
         user_prompt=user_prompt,
         model=config.STAGE3_MODEL,
         temperature=config.TEMPERATURE_SIMPLIFY,

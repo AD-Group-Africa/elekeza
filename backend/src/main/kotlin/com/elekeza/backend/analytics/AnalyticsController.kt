@@ -1,5 +1,7 @@
 package com.elekeza.backend.analytics
 
+import com.elekeza.backend.learner.newestFirst
+import com.elekeza.backend.learner.averageScore
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
@@ -159,7 +161,7 @@ class AnalyticsController(
         val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(student.id)
         val completed = progress.filter { it.completed }
         val pending = progress.filter { !it.completed }
-        val avgScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else 0.0
+        val avgScore = completed.averageScore() ?: 0.0
 
         val streak = LearningStreak.current(
             completed.mapNotNull { it.completedAt?.toLocalDate() }
@@ -198,11 +200,11 @@ class AnalyticsController(
             val child = userRepo.findById(childId).orElse(null) ?: return@mapNotNull null
             val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(child.id)
             val completed = progress.filter { it.completed }
-            val avgScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else 0.0
+            val avgScore = completed.averageScore() ?: 0.0
             mapOf(
                 "childId" to child.id, "childName" to child.name,
                 "completedLessons" to completed.size, "pendingLessons" to progress.size - completed.size,
-                "averageScore" to avgScore, "lastActive" to progress.firstOrNull()?.completedAt.toString(),
+                "averageScore" to avgScore, "lastActive" to (completed.newestFirst().firstOrNull()?.completedAt?.toString() ?: ""),
                 "progressTimeline" to completed.sortedBy { it.completedAt }.map {
                     mapOf("date" to it.completedAt.toString(), "score" to (it.quizScore ?: 0.0))
                 }

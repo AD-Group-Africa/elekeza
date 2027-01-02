@@ -41,6 +41,7 @@ data class AccessibilityProfile(
          *  - reducedMotion, highContrastFocus: boolean display aids
          *  - ttsEnabled, ttsRate: reading assistance (speechSynthesis)
          *  - plainLanguage: simpler lesson phrasing when the AI pipeline offers it
+         *  - the rest match frontend/src/features/accessibility/settings.ts by name
          */
         val ALLOWED_KEYS: Map<String, Set<String>> = mapOf(
             "theme" to setOf("dark", "light", "calm"),
@@ -50,6 +51,15 @@ data class AccessibilityProfile(
             "ttsEnabled" to setOf("boolean"),
             "ttsRate" to setOf("number:0.5-2.0"),
             "plainLanguage" to setOf("boolean"),
+            "textSize" to setOf("small", "medium", "large"),
+            "readableFont" to setOf("boolean"),
+            "readingGuide" to setOf("boolean"),
+            "oneSectionAtATime" to setOf("boolean"),
+            "stepByStepLessons" to setOf("boolean"),
+            "fewerChoices" to setOf("boolean"),
+            "breakReminders" to setOf("boolean"),
+            "noRush" to setOf("boolean"),
+            "rewards" to setOf("boolean"),
         )
     }
 }

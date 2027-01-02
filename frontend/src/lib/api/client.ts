@@ -1,6 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { refreshSessionOnce } from './sessionRefresh';
-import { isPublicPath } from '@/config/routes';
+import { ROUTES, isPublicPath } from '@/config/routes';
 
 /**
  * The one HTTP client for the Elekeza API.
@@ -45,6 +45,21 @@ function isAuthFailure(error: AxiosError<{ code?: string }>): boolean {
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<{ code?: string }>) => {
+    // A school reset this password while the person was signed in elsewhere.
+    if (
+      typeof window !== 'undefined' &&
+      error.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED' &&
+      window.location.pathname !== ROUTES.changePassword
+    ) {
+      window.location.href = ROUTES.changePassword;
+      return Promise.reject(error);
+    }
+    // Consent was withdrawn while the learner was signed in: reload, so the app
+    // asks who is signed in again and shows the waiting page.
+    if (typeof window !== 'undefined' && error.response?.data?.code === 'GUARDIAN_CONSENT_REQUIRED') {
+      window.location.reload();
+      return Promise.reject(error);
+    }
     if (!isAuthFailure(error) || typeof window === 'undefined') return Promise.reject(error);
 
     const original = error.config as RetriableConfig | undefined;

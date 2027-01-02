@@ -54,6 +54,7 @@ export default defineConfig({
       timeout: 300_000,
       stdout: 'ignore',
       stderr: 'pipe',
+      env: { FAMILY_PLAN_ENABLED: 'true' },
     },
     {
       command: `npm run dev -- -p ${FRONTEND_PORT}`,

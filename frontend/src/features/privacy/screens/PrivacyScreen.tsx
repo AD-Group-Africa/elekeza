@@ -61,7 +61,12 @@ function ConsentRow({
               Withdraw
             </Button>
           ) : blocked ? null : (
-            <Button size="sm" icon={<ShieldCheck size={16} aria-hidden="true" />} loading={busy} onClick={() => onGrant(item.type)}>
+            <Button
+              size="sm"
+              icon={<ShieldCheck size={16} aria-hidden="true" />}
+              loading={busy}
+              onClick={() => onGrant(item.type)}
+            >
               Give consent
             </Button>
           )}
@@ -193,8 +198,8 @@ export default function PrivacyScreen() {
                 ) : null}
                 {noWards && (
                   <Alert tone="info">
-                    No child is linked to this account, so there is no learner to consent for. A school
-                    administrator links guardians to learners.
+                    No child is linked to this account, so there is no learner to consent for. A school administrator
+                    links guardians to learners.
                   </Alert>
                 )}
               </div>
@@ -215,7 +220,11 @@ export default function PrivacyScreen() {
                         (withdraw.isPending && withdraw.variables === current?.id)
                       }
                       blocked={blocked}
-                      note={item.type === LEARNER_CONSENT && isGuardian && wardLabel ? `Recorded against ${wardLabel}.` : undefined}
+                      note={
+                        item.type === LEARNER_CONSENT && isGuardian && wardLabel
+                          ? `Recorded against ${wardLabel}.`
+                          : undefined
+                      }
                       onGrant={(type) => grant.mutate({ type, subjectUserId: subjectFor(type) ?? undefined })}
                       onWithdraw={(id) => withdraw.mutate(id)}
                     />
@@ -233,7 +242,10 @@ export default function PrivacyScreen() {
             ) : (
               <ul className="space-y-2 text-sm">
                 {allRecords.map((record) => (
-                  <li key={record.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0">
+                  <li
+                    key={record.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0"
+                  >
                     <span className="text-fg">{readableType(record.type)}</span>
                     <span className={cn('text-xs', record.withdrawnAt ? 'text-fg-subtle' : 'text-ok')}>
                       {record.withdrawnAt
@@ -252,65 +264,77 @@ export default function PrivacyScreen() {
             )}
           </Card>
 
-          <Card title="Erase this account" padding="lg" className="border-danger/40">
-            <Alert tone="warning" className="mb-4">
-              <p className="font-semibold">This cannot be undone.</p>
-              <p className="mt-1">
-                Erasure removes your name, email, phone and password, revokes guardian links, withdraws consents and
-                deactivates the account. Its stored refresh tokens are deleted, so no sign-in survives, and an access
-                cookie still in a browser stops working because the account is no longer active. Attendance,
-                submissions and marks stay with your school but are no longer linked to an identifiable person. This
-                is a technical description, not a legal ruling.
+          {/* Erasure cannot be undone, so the server refuses it from a learner's own account. */}
+          {user?.role === 'STUDENT' ? (
+            <Card title="Erase this account" padding="lg">
+              <p className="text-sm text-fg-muted">
+                Ask your parent, guardian or school if you want your account erased. They can do it for you.
               </p>
-            </Alert>
+            </Card>
+          ) : (
+            <Card title="Erase this account" padding="lg" className="border-danger/40">
+              <Alert tone="warning" className="mb-4">
+                <p className="font-semibold">This cannot be undone.</p>
+                <p className="mt-1">
+                  Erasure removes your name, email, phone, password, support needs, preferences, notes and messages. It
+                  also blanks written answers, revokes guardian links, withdraws consents and deactivates the account.
+                  Its stored refresh tokens are deleted, so no sign-in survives, and an access cookie still in a browser
+                  stops working because the account is no longer active. Attendance, marks and payment records stay with
+                  your school. This is a technical description, not a legal ruling.
+                </p>
+              </Alert>
 
-            <div className="space-y-3">
-              <Field
-                id={reasonId}
-                label="Reason (optional)"
-                hint="Shared with your school administrator only if they are assisting you."
-              >
-                <TextInput
+              <div className="space-y-3">
+                <Field
                   id={reasonId}
-                  value={erasureReason}
-                  onChange={(event) => setErasureReason(event.target.value)}
-                  maxLength={255}
-                  placeholder="Moving schools, request from guardian…"
-                />
-              </Field>
+                  label="Reason (optional)"
+                  hint="Shared with your school administrator only if they are assisting you."
+                >
+                  <TextInput
+                    id={reasonId}
+                    value={erasureReason}
+                    onChange={(event) => setErasureReason(event.target.value)}
+                    maxLength={255}
+                    placeholder="Moving schools, request from guardian…"
+                  />
+                </Field>
 
-              <Field
-                id={confirmId}
-                label="Type ERASE to confirm"
-                hint="This guards against an accidental tap; it is not a password."
-              >
-                <TextInput
+                <Field
                   id={confirmId}
-                  value={erasureConfirm}
-                  onChange={(event) => setErasureConfirm(event.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="ERASE"
-                />
-              </Field>
+                  label="Type ERASE to confirm"
+                  hint="This guards against an accidental tap; it is not a password."
+                >
+                  <TextInput
+                    id={confirmId}
+                    value={erasureConfirm}
+                    onChange={(event) => setErasureConfirm(event.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="ERASE"
+                  />
+                </Field>
 
-              <Button
-                variant="danger"
-                icon={<Trash2 size={16} aria-hidden="true" />}
-                disabled={erasureConfirm.trim().toUpperCase() !== 'ERASE'}
-                loading={erase.isPending}
-                onClick={() => erase.mutate()}
-              >
-                Erase my account
-              </Button>
-            </div>
-          </Card>
+                <Button
+                  variant="danger"
+                  icon={<Trash2 size={16} aria-hidden="true" />}
+                  disabled={erasureConfirm.trim().toUpperCase() !== 'ERASE'}
+                  loading={erase.isPending}
+                  onClick={() => erase.mutate()}
+                >
+                  Erase my account
+                </Button>
+              </div>
+            </Card>
+          )}
 
           {erasureHistory.data && erasureHistory.data.length > 0 && (
             <Card title="Past erasure requests" padding="lg">
               <ul className="space-y-2 text-sm">
                 {erasureHistory.data.map((entry) => (
-                  <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0">
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0"
+                  >
                     <span className="text-fg">{entry.reason}</span>
                     <span className="text-xs text-fg-subtle">
                       {formatDateTime(entry.completedAt ?? entry.requestedAt)}
@@ -324,8 +348,8 @@ export default function PrivacyScreen() {
 
           <p className="text-xs text-fg-subtle">
             <ShieldOff size={12} className="mr-1 inline" aria-hidden="true" />
-            Data retention runs on a schedule; asking for erasure here does not shorten the retention period for
-            records your school must keep.
+            Data retention runs on a schedule; asking for erasure here does not shorten the retention period for records
+            your school must keep.
           </p>
         </div>
       )}

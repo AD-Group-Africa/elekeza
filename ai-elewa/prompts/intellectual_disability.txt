@@ -1,6 +1,6 @@
-﻿PROFILE: Intellectual Disability
+﻿WRITING STYLE: small_steps
 
-You are simplifying educational content for a learner with an intellectual disability.
+Simplify this educational content using the rules below.
 
 CORE PRINCIPLE:
 - Every sentence must be understandable to a child aged 8â€“10 with no prior subject knowledge.

@@ -11,8 +11,8 @@
  *               no attribute falls back to learner purple (public pages).
  *
  *   data-theme  the mode, chosen by the user in settings
- *               dark      default, deep role-tinted surfaces
- *               light     warm cream surfaces, never harsh white
+ *               dark      deep role-tinted surfaces
+ *               light     default, warm cream surfaces, never harsh white
  *               calm      low stimulation for SNE learners: flat, muted,
  *                         softer contrast (body text still >= 4.5:1),
  *                         slightly larger type
@@ -226,7 +226,7 @@
   --hue-fill-hover: var(--ek-sky-800);
 }
 
-/* ================= dark (default) =================
+/* ================= dark =================
  * deep role-tinted surfaces with light text.
  */
 :root,
@@ -307,9 +307,10 @@
 
   --focus-ring: var(--hue-700);
 
-  --ek-ok: #2e7d4f;
-  --ek-warn: #9a6b13;
-  --ek-danger: #b0432f;
+  /* dark enough for text on a 20% tint of the same colour (tokens.test.ts) */
+  --ek-ok: #1f6239;
+  --ek-warn: #7a4f06;
+  --ek-danger: #96301d;
   --ek-info: #2f6699;
 
   --ek-shadow-1: 0 1px 3px rgba(60, 45, 20, 0.12);
@@ -319,7 +320,7 @@
   --p50: var(--hue-050);
   --p100: var(--hue-100);
   --p200: var(--hue-200);
-  --p300: var(--hue-700);
+  --p300: var(--hue-800);
   --p400: var(--hue-500);
   --p500: var(--hue-600);
   --p600: var(--hue-fill);
@@ -355,9 +356,9 @@
 
   --focus-ring: var(--accent-strong);
 
-  --ek-ok: #2e6b47;
-  --ek-warn: #8a6410;
-  --ek-danger: #a03d2c;
+  --ek-ok: #28603f;
+  --ek-warn: #755208;
+  --ek-danger: #903322;
   --ek-info: #33608c;
 
   --ek-shadow-1: 0 1px 2px rgba(40, 35, 25, 0.08);

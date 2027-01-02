@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { MessageSquare } from 'lucide-react';
-import { Card, LoadingState } from '@/components/ui';
+import { Card, LoadError, LoadingState } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
 import type { Message } from '../api';
 
@@ -8,12 +8,16 @@ import type { Message } from '../api';
 export function MessageThread({
   messages,
   loading,
+  failed,
+  onRetry,
   emptyText,
   fallbackSender,
   renderAction,
 }: {
   messages: Message[];
   loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
   emptyText: string;
   fallbackSender: string;
   /** Optional per-message action (e.g. "Reply"). */
@@ -23,6 +27,8 @@ export function MessageThread({
     <Card className="max-h-96 space-y-3 overflow-y-auto" role="log" aria-label="Messages">
       {loading ? (
         <LoadingState className="justify-center" />
+      ) : failed && messages.length === 0 ? (
+        <LoadError what="your messages" onRetry={onRetry} />
       ) : messages.length === 0 ? (
         <div className="py-4 text-center">
           <MessageSquare size={48} className="mx-auto mb-2 text-purple-400" aria-hidden="true" />

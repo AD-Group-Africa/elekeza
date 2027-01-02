@@ -17,10 +17,11 @@ const PRESENTATION_LABELS: Record<string, (v: string) => string> = {
       EXAMPLE_FIRST: 'Examples first',
       DETAILED: 'Detailed',
     })[v] || v,
-  exampleFrequency: (v) => ({ LOW: 'Few examples', MEDIUM: 'Some examples', HIGH: 'Plenty of examples' })[v] || v,
+  // exampleFrequency and visualSupport are stored but change nothing yet, so they are not shown.
+  exampleFrequency: () => '',
   textSize: (v) => ({ SMALL: 'Smaller text', MEDIUM: 'Standard text', LARGE: 'Larger text' })[v] || v,
   contrast: (v) => (v === 'HIGH' ? 'High contrast' : 'Standard contrast'),
-  visualSupport: (v) => (v === 'true' ? 'Visual support' : ''),
+  visualSupport: () => '',
   readAloud: (v) => (v === 'true' ? 'Listen button' : ''),
 };
 
@@ -36,7 +37,6 @@ const GUIDE_OPTIONS: { key: string; value: string; label: string }[] = [
   { key: 'explanationStyle', value: 'STEP_BY_STEP', label: 'Prefer step-by-step' },
   { key: 'explanationStyle', value: 'EXAMPLE_FIRST', label: 'Prefer examples first' },
   { key: 'density', value: 'SPACIOUS', label: 'Roomier layout' },
-  { key: 'exampleFrequency', value: 'HIGH', label: 'More examples' },
 ];
 
 const caption = 'mb-1 text-xs uppercase tracking-wide text-purple-300/80';
@@ -205,7 +205,7 @@ export function StudentSupportPanel({ studentId }: { studentId: number }) {
             {guideMsg}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-purple-300/60">
+        <p className="mt-2 text-xs text-purple-300/60">
           If a student chose a preference themselves, their choice always wins — Elekeza never overrides the learner.
         </p>
       </div>

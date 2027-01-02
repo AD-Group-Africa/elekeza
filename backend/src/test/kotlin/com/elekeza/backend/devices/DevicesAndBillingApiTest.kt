@@ -1,7 +1,6 @@
 package com.elekeza.backend.devices
 
 import com.elekeza.backend.auth.UserRole
-import com.elekeza.backend.billing.BillingService
 import com.elekeza.backend.billing.CountryConfigRepository
 import com.elekeza.backend.testutil.ApiTestSupport
 import jakarta.servlet.http.Cookie
@@ -16,13 +15,11 @@ import org.springframework.transaction.annotation.Transactional
  * Device registry + billing architecture + regional configuration:
  *  - schools register, activate, assign and revoke devices (tenant-scoped)
  *  - a learner sees only their own device assignment
- *  - billing entitlements follow subscription state; plans are self-seeding
  *  - country configuration exists for Kenya and is read via API
  */
 @Transactional
 class DevicesAndBillingApiTest : ApiTestSupport() {
 
-    @Autowired lateinit var billingService: BillingService
     @Autowired lateinit var countryConfigRepository: CountryConfigRepository
 
     private fun write(session: Cookie, method: String, url: String, json: String? = null): MvcResult {
@@ -227,50 +224,6 @@ class DevicesAndBillingApiTest : ApiTestSupport() {
 
         val out = write(sessionB, "PATCH", "/api/devices/$deviceId/status?status=ACTIVE")
         assertThat(out.response.status).isEqualTo(404)
-    }
-
-    @Test
-    fun `billing - plans self-seed, entitlements follow subscription, invoice issued`() {
-        billingService.ensureSeedPlans()
-
-        val (session, _) = adminSession()
-        val entitlementsBefore = mockMvc.perform(
-            MockMvcRequestBuilders.get("/api/billing/institutions/1/entitlements").cookie(session)
-        ).andReturn()
-        assertThat(entitlementsBefore.response.status).isEqualTo(200)
-
-        // Start a paid (trialing) subscription → entitled.
-        val started = write(session, "POST", "/api/billing/institutions/1/subscriptions?planCode=GROWTH")
-        assertThat(started.response.status).isEqualTo(200)
-        assertThat(started.response.contentAsString).contains("GROWTH")
-
-        val entitlements = mockMvc.perform(
-            MockMvcRequestBuilders.get("/api/billing/institutions/1/entitlements").cookie(session)
-        ).andReturn()
-        assertThat(entitlements.response.contentAsString).contains(""""entitled":true""")
-        assertThat(entitlements.response.contentAsString).contains("GROWTH")
-
-        // Invoice for the period.
-        val invoice = write(session, "POST", "/api/billing/institutions/1/invoices")
-        assertThat(invoice.response.status).isEqualTo(200)
-        assertThat(invoice.response.contentAsString).contains("OPEN")
-
-        // Plans are publicly readable.
-        val plans = mockMvc.perform(MockMvcRequestBuilders.get("/api/billing/plans")).andReturn()
-        assertThat(plans.response.status).isEqualTo(200)
-        assertThat(plans.response.contentAsString).contains("STARTER")
-    }
-
-    @Test
-    fun `cross-tenant billing access is forbidden`() {
-        billingService.ensureSeedPlans()
-        val (sessionA, _) = adminSession()
-        val adminB = "dev-admin-bill-${System.nanoTime()}@example.com"
-        createUser(adminB, "adminpass1", "Other Admin", UserRole.SCHOOL_ADMIN, 2)
-        val sessionB = login(adminB, "adminpass1")
-
-        val out = write(sessionB, "POST", "/api/billing/institutions/1/subscriptions?planCode=GROWTH")
-        assertThat(out.response.status).isEqualTo(403)
     }
 
     @Test

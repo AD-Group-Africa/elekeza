@@ -122,9 +122,9 @@ class AttendanceFinanceSeed(
             ?: periodRepo.save(AcademicPeriod(institutionId = instId, name = "2026 Term 1", isCurrent = true,
                 startDate = LocalDate.of(LocalDate.now().year, 1, 6), endDate = LocalDate.of(LocalDate.now().year, 4, 4)))
 
-        val tuition = ensureItem("Tuition", "Term tuition fee", 12000.0)
-        val meals = ensureItem("Meals", "Lunch programme", 3000.0)
-        val transport = ensureItem("Transport", "School bus", 4500.0)
+        val tuition = ensureItem(instId, "Tuition", "Term tuition fee", 12000.0)
+        val meals = ensureItem(instId, "Meals", "Lunch programme", 3000.0)
+        val transport = ensureItem(instId, "Transport", "School bus", 4500.0)
 
         // Structures per item (school-wide for the period).
         listOf(tuition to 12000.0, meals to 3000.0, transport to 4500.0).forEach { (item, amount) ->
@@ -214,8 +214,7 @@ class AttendanceFinanceSeed(
             }
     }
 
-    private fun ensureItem(name: String, description: String, amount: Double): FeeItem {
-        val instId = institutionRepo.findById(1L).orElseThrow().id
+    private fun ensureItem(instId: Long, name: String, description: String, amount: Double): FeeItem {
         return feeItemRepo.findByInstitutionIdOrderByActiveDescNameAsc(instId).firstOrNull { it.name == name }
             ?: feeItemRepo.save(FeeItem(institutionId = instId, name = name, description = description, amount = amount))
     }

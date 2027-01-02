@@ -4,9 +4,10 @@
 
 import { useMemo, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
-import { ButtonLink, Card, EmptyState, LoadingState, PageHeader, Select, TextInput } from '@/components/ui';
+import { ButtonLink, Card, EmptyState, LoadError, LoadingState, PageHeader, Select, TextInput } from '@/components/ui';
 import { useStudents } from '@/features/teacher/api';
 import { cn } from '@/lib/cn';
+import { LearnerConsentSummary } from '@/features/admin/components/LearnerConsentPanel';
 import { LearnerRecord } from '../components/LearnerRecord';
 
 export default function LearnersScreen() {
@@ -41,6 +42,8 @@ export default function LearnersScreen() {
         }
       />
 
+      <LearnerConsentSummary />
+
       <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
         <Card padding="sm">
           <div className="space-y-2 p-1">
@@ -64,6 +67,8 @@ export default function LearnersScreen() {
           </div>
           {students.isLoading ? (
             <LoadingState />
+          ) : students.isError && !students.data ? (
+            <LoadError what="the learners" onRetry={students.refetch} />
           ) : filtered.length === 0 ? (
             <p className="p-2 text-sm text-purple-300">No learners found.</p>
           ) : (
@@ -93,7 +98,7 @@ export default function LearnersScreen() {
         {current ? (
           <div className="space-y-4">
             <h2 className="text-xl font-semibold text-purple-100">{current.name}</h2>
-            <LearnerRecord key={current.id} learnerId={current.id} />
+            <LearnerRecord key={current.id} learnerId={current.id} learnerName={current.name} />
           </div>
         ) : (
           <EmptyState icon={<GraduationCap size={48} />} title="Choose a learner to see their record." />

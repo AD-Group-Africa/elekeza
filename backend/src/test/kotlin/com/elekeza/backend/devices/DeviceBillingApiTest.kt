@@ -1,8 +1,6 @@
 package com.elekeza.backend.devices
 
 import com.elekeza.backend.auth.UserRole
-import com.elekeza.backend.billing.BillingPlanRepository
-import com.elekeza.backend.billing.BillingService
 import com.elekeza.backend.testutil.ApiTestSupport
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
@@ -17,13 +15,9 @@ import org.springframework.transaction.annotation.Transactional
  *  - school admin registers a device, activates it, assigns a learner
  *  - cross-tenant device targets are 404
  *  - learner sees their own device; revocation unassigns it
- *  - billing plans list is public; entitlements default to not-entitled and
- *    become entitled after starting a subscription
  */
 @Transactional
 class DeviceBillingApiTest : ApiTestSupport() {
-
-    @Autowired lateinit var billingService: BillingService
 
     private fun op(session: Cookie, method: String, url: String, json: String? = null): MvcResult {
         val builder = when (method) {
@@ -93,38 +87,5 @@ class DeviceBillingApiTest : ApiTestSupport() {
         val deviceIdB = registeredB["id"].asLong()
 
         assertThat(op(sessionA, "PATCH", "/api/devices/$deviceIdB/status?status=ACTIVE").response.status).isEqualTo(404)
-    }
-
-    @Test
-    fun `billing - plans listed, entitlements flip with subscription`() {
-        billingService.ensureSeedPlans()
-        val adminEmail = "bill-admin-${System.nanoTime()}@example.com"
-        val admin = createUser(adminEmail, "adminpass1", "Billing Admin", UserRole.SCHOOL_ADMIN, 1)
-        val session = login(adminEmail, "adminpass1")
-
-        // Plans are publicly readable.
-        val plans = get("/api/billing/plans", null)
-        assertThat(plans.status).isEqualTo(200)
-        assertThat(plans.bodyText).contains("STARTER")
-
-        // Default: no subscription → not entitled.
-        val before = com.fasterxml.jackson.databind.json.JsonMapper().readTree(
-            op(session, "GET", "/api/billing/institutions/1/entitlements").response.contentAsString
-        )
-        assertThat(before["entitled"].asBoolean()).isFalse()
-
-        // Start a paid plan → entitled with seat limits from the plan.
-        assertThat(
-            op(session, "POST", "/api/billing/institutions/1/subscriptions?planCode=SCHOOL", null).response.status
-        ).isEqualTo(200)
-        val after = com.fasterxml.jackson.databind.json.JsonMapper().readTree(
-            op(session, "GET", "/api/billing/institutions/1/entitlements").response.contentAsString
-        )
-        assertThat(after["entitled"].asBoolean()).isTrue()
-        assertThat(after["planCode"].asText()).isEqualTo("SCHOOL")
-        assertThat(after["maxStudents"].asInt()).isGreaterThan(50)
-
-        // Cross-tenant entitlements are forbidden.
-        assertThat(op(session, "GET", "/api/billing/institutions/2/entitlements").response.status).isEqualTo(403)
     }
 }

@@ -1,10 +1,12 @@
 package com.elekeza.backend.institution
 
 import com.elekeza.backend.auth.User
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.*
+import org.springframework.web.server.ResponseStatusException
 
 /**
  * School-level staff administration API. All routes are tenant-scoped: a
@@ -51,7 +53,23 @@ class StaffManagementController(
         @PathVariable userId: Long,
         @AuthenticationPrincipal actor: User,
     ): ResponseEntity<Map<String, String>> {
-        staffManagementService.adminResetPassword(actor, institutionId, userId)
-        return ResponseEntity.ok(mapOf("message" to "A password reset notice has been sent to the user's email."))
+        // Thrown here, after the service committed, so the failed-delivery record is kept.
+        if (!staffManagementService.adminResetPassword(actor, institutionId, userId)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "The reset email could not be sent. Try again later, or give them a new temporary password."
+            )
+        }
+        return ResponseEntity.ok(mapOf("message" to "A password reset link has been sent to the user's email."))
     }
+
+    /** Learners, guardians and teachers of this school. The password is returned once. */
+    @PostMapping("/{userId}/temporary-password")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SCHOOL_ADMIN')")
+    fun issueTemporaryPassword(
+        @PathVariable institutionId: Long,
+        @PathVariable userId: Long,
+        @AuthenticationPrincipal actor: User,
+    ): ResponseEntity<StaffManagementService.TemporaryPasswordView> =
+        ResponseEntity.ok(staffManagementService.issueTemporaryPassword(actor, institutionId, userId))
 }

@@ -17,28 +17,34 @@ const ADMIN = { email: 'admin@elekeza.app', password: 'admin123' }
 const htmlAttr = (page: Page, name: string) => page.evaluate((n) => document.documentElement.getAttribute(n), name)
 
 test.describe('theme preferences', () => {
-  test('light mode chosen in settings survives reload and navigation', async ({ page }) => {
+  test('a visitor and a new learner see the light theme', async ({ page }) => {
+    await page.goto('/login')
+    expect(await htmlAttr(page, 'data-theme')).toBe('light')
+  })
+
+  test('a theme chosen in settings survives reload and navigation', async ({ page }) => {
     await login(page, LEARNER.email, LEARNER.password)
     await page.goto('/dashboard/settings')
     await page.getByRole('button', { name: /appearance/i }).click()
     const light = page.getByRole('switch', { name: 'Light Theme' })
-    await light.click()
-    await expect(light).toHaveAttribute('aria-checked', 'true')
-    expect(await htmlAttr(page, 'data-theme')).toBe('light')
+    if ((await light.getAttribute('aria-checked')) === 'true') await light.click()
+    await expect(light).toHaveAttribute('aria-checked', 'false')
+    await expect.poll(() => htmlAttr(page, 'data-theme')).toBe('dark')
 
     // the pre-paint script must restore it before hydration
     await page.reload({ waitUntil: 'domcontentloaded' })
-    expect(await htmlAttr(page, 'data-theme')).toBe('light')
+    expect(await htmlAttr(page, 'data-theme')).toBe('dark')
     expect(await htmlAttr(page, 'data-role')).toBe('learner')
 
     await page.goto('/student-lessons')
     await expect(page.locator('#main-content')).toBeVisible()
-    expect(await htmlAttr(page, 'data-theme')).toBe('light')
+    expect(await htmlAttr(page, 'data-theme')).toBe('dark')
 
-    // calm wins over light so sne learners keep the low-stimulation mode
+    // calm wins over dark so sne learners keep the low-stimulation mode
     await page.goto('/dashboard/settings')
     await page.getByRole('button', { name: /appearance/i }).click()
-    await page.getByRole('switch', { name: 'Calm Mode' }).click()
+    const calm = page.getByRole('switch', { name: 'Calm Mode' })
+    if ((await calm.getAttribute('aria-checked')) !== 'true') await calm.click()
     await page.reload({ waitUntil: 'domcontentloaded' })
     expect(await htmlAttr(page, 'data-theme')).toBe('calm')
   })
@@ -47,18 +53,25 @@ test.describe('theme preferences', () => {
     await login(page, LEARNER.email, LEARNER.password)
     await page.goto('/dashboard/settings')
     await page.getByRole('button', { name: /appearance/i }).click()
-    const saved = page.waitForResponse((r) => r.url().includes('/api/accessibility-profiles/') && r.request().method() === 'PUT')
+    const saved = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/accessibility-profiles/') &&
+        r.request().method() === 'PUT' &&
+        Boolean(r.request().postData()?.includes('"theme":"dark"')),
+    )
     const light = page.getByRole('switch', { name: 'Light Theme' })
-    if ((await light.getAttribute('aria-checked')) !== 'true') await light.click()
     const calm = page.getByRole('switch', { name: 'Calm Mode' })
     if ((await calm.getAttribute('aria-checked')) === 'true') await calm.click()
+    // The test above may have left dark on, and a setting that does not change is not saved again.
+    if ((await light.getAttribute('aria-checked')) !== 'true') await light.click()
+    await light.click()
     expect((await saved).ok()).toBe(true)
 
     // a fresh browser has nothing stored locally, so the theme must come from the account
     const other = await browser.newContext()
     const page2 = await other.newPage()
     await login(page2, LEARNER.email, LEARNER.password)
-    await expect.poll(() => htmlAttr(page2, 'data-theme')).toBe('light')
+    await expect.poll(() => htmlAttr(page2, 'data-theme')).toBe('dark')
     await other.close()
   })
 

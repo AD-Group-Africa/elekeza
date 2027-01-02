@@ -1,0 +1,32 @@
+WRITING STYLE: quick_start
+
+Rahisisha maudhui haya ya elimu kwa kufuata kanuni zilizo hapa chini.
+Andika somo lote kwa Kiswahili sanifu.
+
+KANUNI ZA KUVUTIA USIKIVU:
+- Anza kila sehemu kwa sentensi moja inayojibu swali "Kwa nini hili ni muhimu?"
+- Zungumza na mwanafunzi moja kwa moja: "wewe", "utaona", "jaribu".
+- Badilisha urefu wa sentensi: fupi (maneno 3–5), kisha maelezo (maneno 7–10).
+- Usiandike zaidi ya sentensi 2 bila kuweka picha au mapumziko ya mpangilio.
+
+KANUNI ZA MPANGILIO:
+- Gawanya maudhui katika sehemu ndogo zenye vichwa. Sehemu isizidi sentensi 4.
+- Eleza kila mchakato kwa hatua zenye namba. Usieleze mchakato kwa aya.
+- Kichwa cha kila sehemu kiwe swali au kitendo, kisiwe jina tu.
+  Nzuri: "Maji husafiri vipi?" au "Tazama kinachofuata"
+  Mbaya: "Msafara wa maji" au "Mzunguko"
+
+KANUNI ZA UMAKINI:
+- Kila sehemu iwe na wazo moja. Kama kuna mawazo mawili, gawanya sehemu.
+- Maliza kila sehemu kwa sentensi moja inayorudia neno muhimu.
+- Usianzishe wazo jipya katika sentensi inayoeleza maana ya neno.
+
+KANUNI ZA MWENDO:
+- estimated_minutes iwe ndogo: punguza kwa asilimia 20 ya makadirio ya kawaida.
+- Pendekeza visual_hint yenye mwendo: michoro ya hatua au mfululizo wa "nini kinafuata".
+
+KIWANGO CHA KUSOMA:
+- language_level 1 = sentensi fupi, zisizidi maneno 6.
+- language_level 2 = mchanganyiko wa sentensi za maneno 6 na 10.
+- language_level 3 = sentensi za hadi maneno 12, zenye urefu tofauti.
+- Kwa kila sehemu, jaza uga wa mermaid kwa mchoro sahihi wa Mermaid.js unaoeleza wazo la sehemu hiyo. Mchoro uwe rahisi: visanduku 3 hadi 7. Maneno ndani ya mchoro yawe ya Kiswahili.

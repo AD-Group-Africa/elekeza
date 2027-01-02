@@ -72,7 +72,11 @@ data class ConsentRecord(
     @Column(nullable = false, length = 40)
     val source: String = "API",
 
-    val note: String? = null
+    val note: String? = null,
+
+    /** The school admin who entered a paper consent; null when the guardian agreed in the app. */
+    @Column(name = "recorded_by")
+    val recordedBy: Long? = null
 )
 
 /** Evidence that an erasure ran. Identifiers and counts only — never PII. */
@@ -105,7 +109,11 @@ data class ErasureLog(
     val consentsWithdrawn: Int = 0,
 
     @Column(name = "already_erased", nullable = false)
-    val alreadyErased: Boolean = false
+    val alreadyErased: Boolean = false,
+
+    /** Rows about the person that were deleted or blanked in other tables. */
+    @Column(name = "personal_records_removed", nullable = false)
+    val personalRecordsRemoved: Int = 0
 )
 
 /** One row per retention sweep, so the policy can be evidenced. */
@@ -147,6 +155,7 @@ data class RetentionRun(
 // ── Repositories ─────────────────────────────────────────────────────────────
 
 interface ConsentRepository : JpaRepository<ConsentRecord, Long> {
+    fun findByConsentTypeAndSubjectUserIdIn(consentType: ConsentType, subjectUserIds: Collection<Long>): List<ConsentRecord>
     fun findByUserIdOrderByGrantedAtDesc(userId: Long): List<ConsentRecord>
     fun findByUserIdAndConsentTypeAndWithdrawnAtIsNull(userId: Long, consentType: ConsentType): List<ConsentRecord>
 

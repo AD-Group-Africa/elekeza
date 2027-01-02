@@ -127,7 +127,7 @@ NUMBERED_STEPS_STRATEGY = ExplanationStrategy(
     max_sentence_words=12,
     max_total_sentences=3,
     system_prompt_block="""
-RE-EXPLANATION STRUCTURE — DYSLEXIA PROFILE:
+RE-EXPLANATION STRUCTURE:
 
 You must write exactly 3 numbered steps. No more. No fewer.
 Each step is exactly one sentence.
@@ -161,7 +161,7 @@ ANSWER_FIRST_STRATEGY = ExplanationStrategy(
     max_sentence_words=16,
     max_total_sentences=3,
     system_prompt_block="""
-RE-EXPLANATION STRUCTURE — ADHD PROFILE:
+RE-EXPLANATION STRUCTURE:
 
 State the correct answer in the very first sentence.
 Never build towards the answer — give it immediately.
@@ -195,7 +195,7 @@ CAUSE_EFFECT_STRATEGY = ExplanationStrategy(
     max_sentence_words=20,
     max_total_sentences=4,
     system_prompt_block="""
-RE-EXPLANATION STRUCTURE — AUTISM PROFILE:
+RE-EXPLANATION STRUCTURE:
 
 Use strict cause-and-effect sentences only.
 Every sentence must state a fact or a direct cause-and-effect relationship.
@@ -229,7 +229,7 @@ TELL_SHOW_REMIND_STRATEGY = ExplanationStrategy(
     max_sentence_words=8,
     max_total_sentences=4,
     system_prompt_block="""
-RE-EXPLANATION STRUCTURE — INTELLECTUAL DISABILITY PROFILE:
+RE-EXPLANATION STRUCTURE:
 
 Use the Tell-Show-Remind structure. Always. Every time.
 
@@ -333,7 +333,7 @@ def build_reexplanation_system_prompt(profile: str) -> str:
     """
     strategy = get_strategy(profile)
 
-    base = """You are a re-explanation assistant for learners with cognitive disabilities.
+    base = """You are a re-explanation assistant for school learners.
 A learner answered a quiz question incorrectly.
 You will be given the question and the lesson section it came from.
 
@@ -342,7 +342,7 @@ before attempting the question again.
 
 CRITICAL: You must follow the structure instructions below exactly.
 The structure is not a suggestion — it is a requirement.
-Learners with cognitive disabilities rely on predictable structure.
+The learner relies on predictable structure.
 Deviating from the structure makes the explanation harder to process,
 not easier.
 """

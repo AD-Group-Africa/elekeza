@@ -157,6 +157,15 @@ data class TutorChatMessage(
     val content: String
 )
 
+/** POST /ai/embed: one list of numbers per text, in the same order. */
+data class EmbedRequest(val texts: List<String>)
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class EmbedResponse(val model: String = "", val vectors: List<List<Double>> = emptyList())
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class EmbedStatus(val enabled: Boolean = false, val model: String = "", val dimensions: Int = 0)
+
 data class TutorChatRequest(
     @JsonProperty("learner_context") val learnerContext: LearnerContext,
     val messages: List<TutorChatMessage>,

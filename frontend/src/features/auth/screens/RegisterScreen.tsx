@@ -5,16 +5,21 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, Field, Select, TextInput } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api';
+import { ROUTES } from '@/config/routes';
+import { useFamilyEnabled } from '@/features/billing/api';
 import { useAuth } from '../AuthProvider';
 import { AuthCard } from '../components/AuthCard';
 import { PasswordInput } from '../components/PasswordInput';
 
-/** Public learner sign-up. Staff and parents get accounts from their school. */
+/** Public sign-up for learners and, where the Family plan is on, parents. Staff get accounts from their school. */
 export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const familyEnabled = useFamilyEnabled();
+  const [parentChosen, setParentChosen] = useState(false);
+  const isParent = familyEnabled && parentChosen;
   const [gender, setGender] = useState('MALE');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,8 +40,16 @@ export default function RegisterScreen() {
     }
     setBusy(true);
     try {
-      await register({ email, password, name: fullName, phone: phone || undefined, gender, termsAccepted });
-      router.push('/onboarding/profile');
+      await register({
+        email,
+        password,
+        name: fullName,
+        phone: phone || undefined,
+        gender,
+        termsAccepted,
+        ...(isParent && { accountType: 'GUARDIAN' as const }),
+      });
+      router.push(isParent ? ROUTES.familyPlan : '/onboarding/profile');
     } catch (err) {
       setError(getErrorMessage(err, 'Registration failed. Please try again.'));
     } finally {
@@ -46,10 +59,36 @@ export default function RegisterScreen() {
 
   return (
     <AuthCard
-      title="Create a learner account"
-      subtitle="Teachers, parents and school staff receive their accounts from their school."
+      title={isParent ? 'Create a parent account' : 'Create a learner account'}
+      subtitle={
+        familyEnabled
+          ? 'Teachers and school staff receive their accounts from their school.'
+          : 'Teachers, parents and school staff receive their accounts from their school.'
+      }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {familyEnabled && (
+          <fieldset>
+            <legend className="mb-2 font-semibold">Who is this account for?</legend>
+            <div className="flex flex-wrap gap-4">
+              {[
+                { parent: false, label: 'A learner' },
+                { parent: true, label: 'A parent' },
+              ].map(({ parent, label }) => (
+                <label key={label} className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="radio"
+                    name="account-type"
+                    checked={parentChosen === parent}
+                    onChange={() => setParentChosen(parent)}
+                    className="h-5 w-5"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <Field id="reg-fullName" label="Full name">
           <TextInput
             id="reg-fullName"
@@ -123,7 +162,10 @@ export default function RegisterScreen() {
       </p>
       <p className="mt-2 text-center text-sm text-fg-muted">
         Registering a school?{' '}
-        <Link href="/school/onboarding" className="font-semibold text-purple-200 underline underline-offset-2 hover:text-white">
+        <Link
+          href="/school/onboarding"
+          className="font-semibold text-purple-200 underline underline-offset-2 hover:text-white"
+        >
           Start here
         </Link>
       </p>

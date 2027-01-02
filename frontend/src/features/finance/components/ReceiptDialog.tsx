@@ -8,7 +8,15 @@ import type { ReceiptInfo } from '../api';
  * Printable payment receipt (modal). Always dark text on white so it reads
  * and prints the same in every theme. Escape or a backdrop click closes it.
  */
-export function ReceiptDialog({ receipt, onClose }: { receipt: ReceiptInfo; onClose: () => void }) {
+export function ReceiptDialog({
+  receipt,
+  nameLabel = 'Learner',
+  onClose,
+}: {
+  receipt: Omit<ReceiptInfo, 'paymentId' | 'learnerId'>;
+  nameLabel?: string;
+  onClose: () => void;
+}) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -42,7 +50,7 @@ export function ReceiptDialog({ receipt, onClose }: { receipt: ReceiptInfo; onCl
         </div>
         <dl className="mb-4 space-y-1 text-sm">
           <div className="flex justify-between">
-            <dt className="text-gray-500">Learner</dt>
+            <dt className="text-gray-500">{nameLabel}</dt>
             <dd className="font-medium">{receipt.learnerName}</dd>
           </div>
           <div className="flex justify-between">

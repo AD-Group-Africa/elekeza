@@ -218,26 +218,27 @@ html .text-purple-100 {
 html .text-purple-200 {
   color: var(--p300);
 }
+/* faded text uses the muted colour, never transparency: see-through text fell to 2.4:1 */
 html .text-purple-200\/50 {
-  color: color-mix(in srgb, var(--p300) 50%, transparent);
+  color: var(--text-muted);
 }
 html .text-purple-200\/70 {
-  color: color-mix(in srgb, var(--p300) 70%, transparent);
+  color: var(--text-muted);
 }
 html .text-purple-200\/80 {
-  color: color-mix(in srgb, var(--p300) 80%, transparent);
+  color: var(--text-muted);
 }
 html .text-purple-300 {
   color: var(--p300);
 }
 html .text-purple-300\/60 {
-  color: color-mix(in srgb, var(--p300) 60%, transparent);
+  color: var(--text-muted);
 }
 html .text-purple-300\/70 {
-  color: color-mix(in srgb, var(--p300) 70%, transparent);
+  color: var(--text-muted);
 }
 html .text-purple-300\/80 {
-  color: color-mix(in srgb, var(--p300) 80%, transparent);
+  color: var(--text-muted);
 }
 html .text-purple-400 {
   color: var(--p300);

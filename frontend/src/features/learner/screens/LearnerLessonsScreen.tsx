@@ -6,6 +6,9 @@ import { BookOpen, Wifi, WifiOff } from 'lucide-react';
 import { Alert, EmptyState, PageHeader, Select, TextInput } from '@/components/ui';
 import { ROUTES } from '@/config/routes';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { LessonTextSearch } from '@/features/lessons/components/LessonTextSearch';
+import { useAuth } from '@/features/auth';
+import { HomeLibrary } from '@/features/billing/components/HomeLibrary';
 import { useAssignedLessons } from '../api';
 
 type Filter = 'all' | 'inProgress' | 'completed';
@@ -15,6 +18,7 @@ export default function LearnerLessonsScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const online = useOnlineStatus();
+  const hasSchool = Boolean(useAuth().user?.institutionId);
 
   const filtered = lessons.filter((l) => {
     const matchFilter =
@@ -25,6 +29,8 @@ export default function LearnerLessonsScreen() {
   return (
     <div className="space-y-6">
       <PageHeader title="My Lessons" />
+
+      <HomeLibrary />
 
       <div className="flex flex-wrap items-center gap-3">
         <TextInput
@@ -47,6 +53,8 @@ export default function LearnerLessonsScreen() {
         </Select>
       </div>
 
+      {online && <LessonTextSearch query={search} />}
+
       {isError && <Alert tone="error">We could not load your lessons. Please try again.</Alert>}
 
       {isLoading ? (
@@ -67,7 +75,9 @@ export default function LearnerLessonsScreen() {
         <EmptyState
           icon={<BookOpen size={48} />}
           title="No lessons found."
-          description="Check back later or ask your teacher to assign new content."
+          description={
+            hasSchool ? 'Check back later or ask your teacher to assign new content.' : 'Lessons you start appear here.'
+          }
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -85,7 +95,9 @@ export default function LearnerLessonsScreen() {
                   <p className="text-sm text-purple-400">
                     {lesson.completed
                       ? `Completed · Score ${Math.round(lesson.score ?? 0)}%`
-                      : 'Assigned by your teacher'}
+                      : hasSchool
+                        ? 'Assigned by your teacher'
+                        : 'Ready for you'}
                   </p>
                   <div className="mt-3 flex items-center justify-between">
                     <span className="text-xs text-purple-500">{lesson.completed ? 'Completed' : 'To do'}</span>

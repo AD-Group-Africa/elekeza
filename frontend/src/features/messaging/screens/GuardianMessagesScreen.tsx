@@ -37,6 +37,8 @@ export default function GuardianMessagesScreen() {
       <MessageThread
         messages={thread.data ?? []}
         loading={thread.isLoading}
+        failed={thread.isError}
+        onRetry={thread.refetch}
         emptyText="No messages yet."
         fallbackSender="School"
       />

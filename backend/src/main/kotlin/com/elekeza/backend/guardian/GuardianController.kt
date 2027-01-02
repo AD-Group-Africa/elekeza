@@ -1,5 +1,7 @@
 ﻿package com.elekeza.backend.guardian
 
+import com.elekeza.backend.learner.newestFirst
+import com.elekeza.backend.learner.averageScore
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.learner.LessonProgressRepository
@@ -28,7 +30,7 @@ class GuardianController(
             val profile = learnerProfileRepo.findByUserId(learner.id)
             val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(learner.id)
             val completed = progress.filter { it.completed }
-            val avgScore = if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else 0.0
+            val avgScore = completed.averageScore() ?: 0.0
 
             mapOf<String, Any>(
                 "id" to learner.id,
@@ -42,7 +44,7 @@ class GuardianController(
                 "averageScore" to avgScore,
                 // Latest *completed* activity — a pending row has no completedAt.
                 "lastActive" to (progress.mapNotNull { it.completedAt }.maxOrNull()?.toString() ?: ""),
-                "recentQuizzes" to completed.takeLast(5).map { q ->
+                "recentQuizzes" to completed.newestFirst().take(5).map { q ->
                     mapOf<String, Any>(
                         "lessonId" to q.contentId,
                         "score" to (q.quizScore ?: 0.0),
@@ -73,7 +75,7 @@ class GuardianController(
             "learner" to mapOf("id" to learner.id, "name" to learner.name),
             "completedLessons" to completed.size,
             "totalLessons" to progress.size,
-            "averageScore" to (if (completed.isNotEmpty()) completed.mapNotNull { it.quizScore }.average() else 0.0),
+            "averageScore" to (completed.averageScore() ?: 0.0),
             "progress" to completed.map { mapOf("lessonId" to it.contentId, "score" to (it.quizScore ?: 0.0), "date" to it.completedAt.toString()) }
         ))
     }

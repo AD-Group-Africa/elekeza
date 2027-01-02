@@ -66,7 +66,7 @@ class OnboardingService(
         val learner = learnerRepository.findById(learnerId).orElseThrow { IllegalArgumentException("Learner not found") }
         check(!learner.onboardingComplete) { "Onboarding already completed" }
         check(learner.ageGroup != null)    { "Profile must be saved first" }
-        check(learner.literacyLevel != null) { "Placement must be completed first" }
+        // The reading check is optional, so a missing literacy level is fine.
         learner.onboardingComplete = true
         learnerRepository.save(learner)
         return OnboardingResponse(learner.id, "Onboarding complete", true)
