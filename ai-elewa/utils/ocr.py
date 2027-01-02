@@ -55,7 +55,7 @@ def _clean_ocr_output(raw_text: str) -> str:
     return "\n".join(lines).strip()
 
 
-async def extract_text_from_image(base64_image: str, media_type: str) -> str:
+async def extract_text_from_image(base64_image: str, media_type: str, allow_blank: bool = False) -> str:
     extension = MEDIA_TYPE_EXTENSIONS.get(media_type, ".jpg")
     tmp_path = None
 
@@ -78,7 +78,7 @@ async def extract_text_from_image(base64_image: str, media_type: str) -> str:
         raw_text = await asyncio.to_thread(_run_tesseract, tmp_path)
         cleaned = _clean_ocr_output(raw_text)
 
-        if not cleaned:
+        if not cleaned and not allow_blank:
             raise AIServiceError(ErrorResponse(
                 error_code=ERROR_OCR_FAILED,
                 message=(

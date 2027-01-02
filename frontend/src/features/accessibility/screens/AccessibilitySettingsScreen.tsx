@@ -3,14 +3,15 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { PageHeader, Switch } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { useAuth } from '@/features/auth';
 import { learnerApi } from '@/features/learner/api';
 import { useAccessibilitySettings } from '../AccessibilitySettingsProvider';
-import { toPreferences, type AccessibilityBooleanKey, type AccessibilitySettings } from '../settings';
+import { SPACINGS, toPreferences, type AccessibilityBooleanKey, type AccessibilitySettings } from '../settings';
 import { useChangeSettings } from '../useChangeSettings';
 
 interface Row {
-  key: AccessibilityBooleanKey | 'largeText';
+  key: AccessibilityBooleanKey | 'largeText' | 'textSpacing';
   label: string;
   description: string;
 }
@@ -30,7 +31,8 @@ export const CATEGORIES: Category[] = [
     icon: '👁️',
     rows: [
       { key: 'largeText', label: 'Large Text', description: 'Make everything bigger' },
-      { key: 'readableFont', label: 'Easy-Read Font', description: 'Clear letters with more space between them' },
+      { key: 'readableFont', label: 'Easy-Read Font', description: 'Letters shaped to be hard to mix up' },
+      { key: 'textSpacing', label: 'Text Spacing', description: 'Space between letters, words and lines' },
       { key: 'readingGuide', label: 'Reading Guide', description: 'A band that follows your place in the text' },
       { key: 'highContrast', label: 'High Contrast', description: 'Make words stand out more' },
     ],
@@ -86,9 +88,10 @@ export default function AccessibilitySettingsScreen() {
     queueMicrotask(() => setMounted(true));
   }, []);
 
-  const isOn = (key: Row['key']) => (key === 'largeText' ? settings.textSize === 'large' : settings[key]);
+  const isOn = (key: Exclude<Row['key'], 'textSpacing'>) =>
+    key === 'largeText' ? settings.textSize === 'large' : settings[key];
 
-  const toggle = (key: Row['key']) => {
+  const toggle = (key: Exclude<Row['key'], 'textSpacing'>) => {
     const changes: Partial<AccessibilitySettings> =
       key === 'largeText' ? { textSize: isOn(key) ? 'medium' : 'large' } : { [key]: !settings[key] };
     change(changes);
@@ -131,12 +134,40 @@ export default function AccessibilitySettingsScreen() {
               {open && (
                 <div id={panelId} className="mt-3 space-y-3">
                   {category.rows.map((row) => (
-                    <div key={row.key} className="flex items-center justify-between border-b border-purple-300/10 py-2">
+                    <div
+                      key={row.key}
+                      className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-300/10 py-2"
+                    >
                       <div className="flex-1">
                         <p className="font-medium text-purple-200">{row.label}</p>
                         <p className="text-xs text-purple-400">{row.description}</p>
                       </div>
-                      <Switch label={row.label} checked={isOn(row.key)} onChange={() => toggle(row.key)} />
+                      {row.key === 'textSpacing' ? (
+                        <div role="group" aria-label={row.label} className="flex gap-2">
+                          {SPACINGS.map(({ value, label }) => (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-pressed={settings.textSpacing === value}
+                              onClick={() => change({ textSpacing: value })}
+                              className={cn(
+                                'rounded-lg border px-3 py-2 text-sm transition',
+                                settings.textSpacing === value
+                                  ? 'border-purple-400 bg-purple-600 text-white'
+                                  : 'border-purple-300/20 text-purple-200 hover:bg-white/10',
+                              )}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <Switch
+                          label={row.label}
+                          checked={isOn(row.key)}
+                          onChange={() => toggle(row.key as Exclude<Row['key'], 'textSpacing'>)}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>

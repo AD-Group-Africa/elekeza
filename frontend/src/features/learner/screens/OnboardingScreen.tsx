@@ -9,7 +9,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Field, Select, TextInput } from '@/components/ui';
+import { accessibilityApi, accessibilityKeys } from '@/features/accessibility/api';
 import { useAuth } from '@/features/auth';
 import { getErrorMessage } from '@/lib/api';
 import { roleHome } from '@/lib/roles';
@@ -51,6 +53,15 @@ export default function OnboardingScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const userId = user?.learnerId;
+  const { data: account } = useQuery({
+    queryKey: accessibilityKeys.profile(userId!),
+    queryFn: () => accessibilityApi.getProfile(userId!),
+    enabled: userId != null,
+  });
+  // A parent or school that set this up already decided it, so the learner is not asked.
+  const setUpByAdult = account?.mayChooseSupport === false;
+
   // Onboarding is learner-only; everyone else goes to their role home.
   useEffect(() => {
     if (!authLoading && user && user.role !== 'STUDENT') router.replace(roleHome(user.role));
@@ -76,7 +87,7 @@ export default function OnboardingScreen() {
         preferredLanguage,
         ageGroup,
         learningGoal: learningGoal.trim() || null,
-        cognitiveProfiles: supportProfile === 'none' ? [] : [supportProfile],
+        cognitiveProfiles: setUpByAdult || supportProfile === 'none' ? [] : [supportProfile],
       });
       if (hasPlacement) await learnerApi.savePlacement(score, total);
       if (guardianName.trim() && guardianContact.trim()) {
@@ -102,7 +113,9 @@ export default function OnboardingScreen() {
     <div className="mx-auto max-w-lg space-y-6" aria-live="polite">
       <div>
         <h1 className="text-2xl font-bold text-purple-200">Set Up Your Learning</h1>
-        <p className="text-sm text-purple-300">Step {step} of 3 · you can change these anytime in Settings.</p>
+        <p className="text-sm text-purple-300">
+          Step {step} of 3 · you can change how your screen looks anytime in Settings.
+        </p>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
 
@@ -142,25 +155,32 @@ export default function OnboardingScreen() {
 
       {step === 2 && (
         <Card padding="lg" className="space-y-4">
-          <fieldset className="space-y-2">
-            <legend className="font-semibold text-purple-200">How do you learn best?</legend>
-            <p className="text-sm text-purple-300">
-              This changes how lessons look and sound for you. It is not a diagnosis — just your preferences.
+          {setUpByAdult ? (
+            <p className="text-purple-200">
+              Your parent or teacher looks after your learning support. Ask them if something does not help you. You can
+              change the font, colours and text size yourself in Settings.
             </p>
-            {SUPPORT_PROFILES.map((p) => (
-              <label key={p.value} className="flex cursor-pointer items-center gap-3 text-purple-200">
-                <input
-                  type="radio"
-                  name="support-profile"
-                  value={p.value}
-                  checked={supportProfile === p.value}
-                  onChange={(e) => setSupportProfile(e.target.value)}
-                  className="h-4 w-4"
-                />
-                {p.label}
-              </label>
-            ))}
-          </fieldset>
+          ) : (
+            <fieldset className="space-y-2">
+              <legend className="font-semibold text-purple-200">How do you learn best?</legend>
+              <p className="text-sm text-purple-300">
+                This changes how lessons look and sound for you. It is not a diagnosis — just your preferences.
+              </p>
+              {SUPPORT_PROFILES.map((p) => (
+                <label key={p.value} className="flex cursor-pointer items-center gap-3 text-purple-200">
+                  <input
+                    type="radio"
+                    name="support-profile"
+                    value={p.value}
+                    checked={supportProfile === p.value}
+                    onChange={(e) => setSupportProfile(e.target.value)}
+                    className="h-4 w-4"
+                  />
+                  {p.label}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setStep(1)}>
               Back

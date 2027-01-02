@@ -39,9 +39,23 @@ class LearnerContext(BaseModel):
 # Endpoint request bodies
 # ---------------------------------------------------------------------------
 
+# How a learner asked to read the lesson. Separate from the writing style.
+Presentation = Literal["clearer", "step_by_step", "detailed"]
+
+
 class SimplifyTextRequest(BaseModel):
     learner_context: LearnerContext
     raw_text: str
+    presentation: Optional[Presentation] = None
+
+
+class OcrRequest(BaseModel):
+    base64_image: str = Field(..., min_length=1)
+    media_type: Literal["image/jpeg", "image/png", "image/webp"]
+
+
+class OcrResponse(BaseModel):
+    text: str  # empty for a blank page
 
 
 class SimplifyImageRequest(BaseModel):

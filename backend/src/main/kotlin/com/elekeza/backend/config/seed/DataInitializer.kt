@@ -110,7 +110,7 @@ class DataInitializer(
         // have created content already, and re-running must stay idempotent.
         val waterCycle = contentRepo.findAll().firstOrNull { it.title == "The Water Cycle" }
         val demoContentId = waterCycle?.id ?: contentRepo.save(Content(
-            userId = teacher.id, title = "The Water Cycle", status = ContentStatus.READY,
+            userId = teacher.id, title = "The Water Cycle", status = ContentStatus.READY, reviewedAt = java.time.LocalDateTime.now(),
             simplifiedText = """{"text":"Water moves around the Earth. The sun heats it and turns it into vapor. Vapor rises and makes clouds. When clouds get heavy, rain falls. The water flows back and the cycle repeats."}"""
         )).id
 

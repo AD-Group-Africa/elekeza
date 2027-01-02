@@ -18,6 +18,8 @@ data class LearnerSignalInput(
     val hasAssignments: Boolean,
     /** Wrong answers in the most recent completed attempt. */
     val latestWrongAnswers: Int,
+    /** Days since the learner was first given a lesson, so a new assignment is not called inactivity. */
+    val daysSinceFirstAssigned: Long? = null,
 )
 
 data class ComputedSignal(val type: SignalType, val reason: String)
@@ -25,7 +27,7 @@ data class ComputedSignal(val type: SignalType, val reason: String)
 object SignalCalculator {
 
     private const val LOW_SCORE_THRESHOLD = 50.0
-    private const val INACTIVITY_DAYS = 14
+    const val INACTIVITY_DAYS = 14L
 
     fun computeSignals(input: LearnerSignalInput): List<ComputedSignal> {
         val signals = mutableListOf<ComputedSignal>()
@@ -68,7 +70,7 @@ object SignalCalculator {
                     SignalType.INACTIVITY,
                     "${input.name} has not completed a lesson in $days days."
                 ))
-            } else if (days == null) {
+            } else if (days == null && (input.daysSinceFirstAssigned ?: INACTIVITY_DAYS) >= INACTIVITY_DAYS) {
                 signals.add(ComputedSignal(
                     SignalType.INACTIVITY,
                     "${input.name} has assigned lessons but has not completed any yet."

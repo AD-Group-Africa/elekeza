@@ -2,7 +2,7 @@ import logging
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from models.requests import SimplifyTextRequest, SimplifyImageRequest
+from models.requests import SimplifyTextRequest, SimplifyImageRequest, OcrRequest, OcrResponse
 from models.responses import LessonJSON
 from models.errors import AIServiceError, ErrorResponse, ERROR_EMPTY_CONTENT, ERROR_OVERSIZED, ERROR_NON_ENGLISH
 from utils.error_handler import error_json_response
@@ -47,9 +47,9 @@ def _validate_text(raw_text: str) -> None:
         ))
 
 
-async def _run_pipeline(raw_text: str, learner_context) -> LessonJSON:
+async def _run_pipeline(raw_text: str, learner_context, presentation: str | None = None) -> LessonJSON:
     """Shared pipeline runner — used by both text and image endpoints."""
-    system_prompt = build_system_prompt(learner_context, detect_language(raw_text))
+    system_prompt = build_system_prompt(learner_context, detect_language(raw_text), presentation)
     lesson = await simplify(
         system_prompt=system_prompt,
         raw_text=raw_text,
@@ -70,7 +70,7 @@ async def _run_pipeline(raw_text: str, learner_context) -> LessonJSON:
 async def simplify_text(request: SimplifyTextRequest):
     try:
         _validate_text(request.raw_text)
-        lesson = await _run_pipeline(request.raw_text, request.learner_context)
+        lesson = await _run_pipeline(request.raw_text, request.learner_context, request.presentation)
         return lesson
 
     except AIServiceError as e:
@@ -110,3 +110,13 @@ async def simplify_image(request: SimplifyImageRequest):
             stage="simplify_image",
         ), request.learner_context.cognitive_profiles))
 
+
+@router.post("/ai/ocr", response_model=OcrResponse)
+async def read_image(request: OcrRequest):
+    """Reads one page of a scanned document. Runs on this machine, so it costs no AI call."""
+    try:
+        from utils.ocr import extract_text_from_image
+        text = await extract_text_from_image(request.base64_image, request.media_type, allow_blank=True)
+        return OcrResponse(text=text)
+    except AIServiceError as e:
+        return error_json_response(e.error_response)

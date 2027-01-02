@@ -56,6 +56,7 @@ data class Intervention(
 @Repository
 interface SupportFlagRepository : JpaRepository<SupportFlag, Long> {
     fun findByLearnerIdAndSignalTypeAndStatus(learnerId: Long, signalType: SignalType, status: SignalStatus): SupportFlag?
+    fun findByLearnerIdIn(learnerIds: Collection<Long>): List<SupportFlag>
     fun findByStatusOrderByCreatedAtDesc(status: SignalStatus): List<SupportFlag>
     fun findByLearnerIdInAndStatusOrderByCreatedAtDesc(learnerIds: Collection<Long>, status: SignalStatus): List<SupportFlag>
 }

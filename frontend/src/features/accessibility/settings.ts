@@ -7,13 +7,21 @@
 
 export type Theme = 'dark' | 'light' | 'calm';
 export type TextSize = 'small' | 'medium' | 'large';
+export type TextSpacing = 'normal' | 'wide' | 'wider';
+export const SPACINGS: { value: TextSpacing; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'wide', label: 'Wide' },
+  { value: 'wider', label: 'Wider' },
+];
 
 export interface AccessibilitySettings {
   lightTheme: boolean;
   calmMode: boolean;
   highContrast: boolean;
   textSize: TextSize;
-  /** Clear letter shapes and wider spacing. */
+  /** Space between letters, words and lines. */
+  textSpacing: TextSpacing;
+  /** The dyslexia-friendly font. */
   readableFont: boolean;
   readingGuide: boolean;
   /** Listen buttons in lessons. */
@@ -42,6 +50,7 @@ export const defaultSettings: AccessibilitySettings = {
   calmMode: false,
   highContrast: false,
   textSize: 'medium',
+  textSpacing: 'normal',
   readableFont: false,
   readingGuide: false,
   readTextAloud: false,
@@ -83,7 +92,7 @@ export function themeSettings(theme: unknown): Partial<Pick<AccessibilitySetting
  * To be reviewed by a special-needs teacher: people with the same need differ.
  */
 export const STARTING_SETTINGS: Record<string, Partial<AccessibilitySettings>> = {
-  clear_text: { readableFont: true, readTextAloud: true },
+  clear_text: { readableFont: true, textSpacing: 'wide', readTextAloud: true },
   quick_start: { oneSectionAtATime: true, fewerChoices: true, breakReminders: true },
   literal: { calmMode: true, reducedMotion: true, noRush: true, rewards: false },
   small_steps: { textSize: 'large', oneSectionAtATime: true, readTextAloud: true, fewerChoices: true, noRush: true },
@@ -101,6 +110,7 @@ export type SavedSettings = Partial<
 
 const SAME_NAME = [
   'textSize',
+  'textSpacing',
   'readableFont',
   'readingGuide',
   'reducedMotion',

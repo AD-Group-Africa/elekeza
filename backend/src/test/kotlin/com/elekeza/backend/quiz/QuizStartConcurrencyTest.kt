@@ -34,6 +34,11 @@ import java.util.concurrent.Executors
 )
 class QuizStartConcurrencyTest {
 
+    private companion object {
+        const val LESSON_WITH_QUIZ =
+            """{"lesson":{"title":"T","sections":[{"heading":"A","body":"Plants need water."}],"key_terms":[]},"quiz":{"questions":[{"id":"q1","text":"What do plants need?","options":[{"id":"a","text":"Water"},{"id":"b","text":"Sand"}],"correct_id":"a","explanation":""}]}}"""
+    }
+
     @Autowired lateinit var quizController: QuizController
     @Autowired lateinit var masteryController: MasteryController
     @Autowired lateinit var quizRepo: QuizRepository
@@ -50,7 +55,7 @@ class QuizStartConcurrencyTest {
                 userId = teacher.id,
                 title = "Concurrency lesson",
                 status = ContentStatus.READY,
-                simplifiedText = "Plants need sunlight, water and air to grow.",
+                simplifiedText = LESSON_WITH_QUIZ,
             )
         )
         progressRepo.save(LessonProgress(user = student, contentId = lesson.id))
@@ -83,7 +88,7 @@ class QuizStartConcurrencyTest {
         val teacher = userRepo.findByEmail("teacher@elekeza.app")!!
         val student = userRepo.findByEmail("student@elekeza.app")!!
         val lesson = contentRepo.save(
-            Content(userId = teacher.id, title = "Duplicated", status = ContentStatus.READY, simplifiedText = "Water cycle.")
+            Content(userId = teacher.id, title = "Duplicated", status = ContentStatus.READY, simplifiedText = LESSON_WITH_QUIZ)
         )
         progressRepo.save(LessonProgress(user = student, contentId = lesson.id))
         val first = quizController.startQuiz(lesson.id, student)["quizId"] as Long

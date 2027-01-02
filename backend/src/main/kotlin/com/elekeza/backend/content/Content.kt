@@ -59,6 +59,13 @@ data class Content(
     @Column(name = "family_library", nullable = false)
     val familyLibrary: Boolean = false,
 
+    /** When a teacher confirmed the lesson is correct. Null = not checked, so it cannot be assigned. */
+    @Column(name = "reviewed_at")
+    val reviewedAt: LocalDateTime? = null,
+
+    @Column(name = "reviewed_by")
+    val reviewedBy: Long? = null,
+
     @Column(name = "created_at")
     val createdAt: LocalDateTime = LocalDateTime.now(),
 

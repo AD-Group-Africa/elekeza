@@ -18,7 +18,7 @@ The product serves three relationship models: A (independent learner), B (learne
 | Role | They can now | Limits |
 |---|---|---|
 | **Learner** | Register or sign in; open assigned lessons; read with text-to-speech; answer quizzes scored on the server; take exams with timer and autosave; submit assignments; track progress; set How I Learn preferences; use the tutor when AI is configured | Some AI features need a real provider key; offline preference sync is not built; the tutor never invents an answer |
-| **Teacher** | View assigned classes and learners; create classes and enrol learners; upload content for simplification; assign lessons; record attendance; create and grade assignments; review quiz results; view learning-support signals; message guardians (in-app) | External SMS and email need provider credentials; class insights show persisted data only |
+| **Teacher** | View assigned classes and learners; create classes and enrol learners; upload content for simplification; check the lesson and its quiz answers, then assign it; record attendance; create and grade assignments; review quiz results; view learning-support signals; message guardians (in-app) | External SMS and email need provider credentials; class insights show persisted data only |
 | **Guardian** | See linked wards only; view progress, attendance, assignments and fees; receive in-app messages; use consent controls; request account erasure; export personal data | Guardian self-registration is not built (school-provisioned by design); external delivery is mock-only; ward-level export is not self-service |
 | **School admin** | Register a school; manage staff (one-time passwords); import learners from CSV; manage classes, attendance, timetable, fees and reports; approve or revoke guardian links; export or erase a managed account in its own school | No school-wide export; live payments need Daraja; approval by platform admin applies when enabled |
 | **Platform admin** | Approve, suspend or reactivate schools; administer users; view AI usage and quotas; review payment reconciliation; view delivery health, integration health, backups and orphaned uploads; export or erase accounts | No MFA; no central monitoring or alerting |
@@ -34,6 +34,7 @@ The product serves three relationship models: A (independent learner), B (learne
 | Auth, sessions, CSRF, RBAC, tenancy | Implemented and verified | Backend suite, live probes, browser login |
 | Institution registration and approval | Implemented and verified | Approval flow tested at API level |
 | CSV learner import with guardians and one-time credentials | Implemented and verified | Grade, SNE and guardian fields persisted; invalid rows rejected |
+| Public homepage | Implemented | At `/`, with a sample lesson visitors can switch between styles; signed-in people go to their own home. Wording follows section 9 |
 | Learning content, lessons, quizzes, exams, assignments | Implemented and verified | Server-scored; answer keys protected |
 | Progress, mastery, gamification, reports | Implemented | Built from persisted rows; full real-vs-demo audit of every chart is pending |
 | Accessibility and presentation profile | Implemented | Automated checks only; no learner or specialist validation yet |
@@ -56,10 +57,11 @@ The product serves three relationship models: A (independent learner), B (learne
 
 | Need area | What the product does | Honest status |
 |---|---|---|
-| Reading difficulties | Easy-read system font, text scaling, spacing, chunked sections, read-aloud, CLEARER, STEP_BY_STEP and SPACED adaptations | Built; not validated with learners |
+| Reading difficulties | Bundled OpenDyslexic font, text scaling, three text-spacing levels (font and wide spacing start on for dyslexia), chunked sections, read-aloud, CLEARER, STEP_BY_STEP and SPACED adaptations | Built; not validated with learners |
 | Attention and cognitive load | One primary action per screen, calm mode, one lesson part at a time, shorter menus, break reminders, quizzes that wait, forgiving feedback | Built; design review and user testing pending |
 | Motor access | Large targets, keyboard operability, no precision gestures, no timed lesson gates | Built; switch access not tested |
 | Language | Simplified wording; partial Kiswahili toggle; Kiswahili lessons get Kiswahili AI output, quizzes and tutor replies | Partial. Menus and built-in tutor messages are English. A Kiswahili teacher has not reviewed the AI instructions (`ai-elewa/prompts/sw/`, `utils/language.py`, the Kiswahili rules in `endpoints/quiz.py` and `endpoints/tutor.py`) or real output; do this before learners use it |
+| Who can change support | The school records the support need of its learners; a parent records it for a child who learns at home. A learner can choose only once, during setup, if nobody has. Those adults can also set the easy-read font and text spacing; every other screen setting is the learner's, and the learner can change the font and spacing back | Built; not tried with families |
 | Starting settings per support need | On sign-in the screen is set up from the recorded need, then from the learner's own choices, which always win. Rules: `frontend/src/features/accessibility/settings.ts` | Built; not reviewed by a special-needs teacher and not tried with learners |
 | Rewards | Points, levels, badges, streaks, a daily goal and a celebration after a quiz. One setting turns all of it off; it starts off for the autism profile. A calm or still screen gets one quiet line instead of the celebration. No leaderboards, timers or lost points | Built; not tried with learners |
 | Low bandwidth and offline | A page the learner opened, its lesson and its quiz are kept on the device; quiz answers wait and sync; data is emptied at sign-in and sign-out | Checked with simulated 2G and 3G. Needs https (or localhost). Lessons never opened, exams, assignments and the tutor need internet. Not measured on a real mobile network |

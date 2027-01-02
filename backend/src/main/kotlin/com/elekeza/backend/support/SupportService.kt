@@ -3,6 +3,7 @@ package com.elekeza.backend.support
 import com.elekeza.backend.auth.User
 import com.elekeza.backend.auth.UserRepository
 import com.elekeza.backend.auth.UserRole
+import com.elekeza.backend.content.ContentRepository
 import com.elekeza.backend.learner.LessonProgressRepository
 import com.elekeza.backend.quiz.QuizAnswerRepository
 import com.elekeza.backend.quiz.QuizAttemptRepository
@@ -11,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 @Service
 class SupportService(
@@ -20,6 +23,7 @@ class SupportService(
     private val quizAnswerRepo: QuizAnswerRepository,
     private val flagRepo: SupportFlagRepository,
     private val interventionRepo: InterventionRepository,
+    private val contentRepo: ContentRepository,
     private val notificationService: com.elekeza.backend.notification.NotificationService,
 ) {
 
@@ -33,72 +37,92 @@ class SupportService(
         val createdAt: String,
     )
 
-    /**
-     * Recomputes signals for a teacher's institution learners and persists any
-     * new OPEN flags (existing OPEN flags of the same type are kept as-is).
-     * Returns the learner-facing list: OPEN + ACKNOWLEDGED flags.
-     */
+    /** The open and acknowledged signals for the teacher's school, worked out afresh. */
     @Transactional
     fun refreshSignals(teacher: User): List<SignalView> {
-        val institutionId = teacher.institutionId
-        val learners = if (institutionId != null) {
-            userRepo.findByInstitutionIdAndRole(institutionId, UserRole.STUDENT)
-        } else emptyList()
+        val learnerIds = evaluate(teacher.institutionId ?: return emptyList())
+        return if (learnerIds.isEmpty()) emptyList() else findByLearnerIds(learnerIds, teacher)
+    }
+
+    /**
+     * Works out the signals for every learner in a school and saves the new ones.
+     * Runs daily ([SupportSignalJob]) and when a teacher opens the page.
+     * Returns the ids of the school's learners.
+     */
+    @Transactional
+    fun evaluate(institutionId: Long): List<Long> {
+        val learners = userRepo.findByInstitutionIdAndRole(institutionId, UserRole.STUDENT)
         val learnerIds = learners.map { it.id }
         if (learnerIds.isEmpty()) return emptyList()
 
-        val allProgress = learnerIds.flatMap { lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(it) }
-        val attemptsByUser = quizAttemptRepo.findAll().filter { it.userId in learnerIds && it.completed }.groupBy { it.userId }
-        val completedProgressByUser = allProgress.filter { it.completed }.groupBy { it.user.id }
+        val attemptsByUser = quizAttemptRepo.findByUserIdIn(learnerIds).filter { it.completed }.groupBy { it.userId }
+        val flagsByLearner = flagRepo.findByLearnerIdIn(learnerIds).groupBy { it.learnerId }
 
         learners.forEach { learner ->
             // Scores come from completed quiz attempts (each completion is its
             // own scored row), most recent first.
-            val attempts = attemptsByUser[learner.id] ?: emptyList()
-            val recentScores = attempts
+            val attempts = (attemptsByUser[learner.id] ?: emptyList())
                 .sortedByDescending { it.completedAt ?: it.createdAt }
-                .mapNotNull { it.score }
-                .take(5)
+            val latestAttempt = attempts.firstOrNull()
+            val progress = lessonProgressRepo.findByUserIdOrderByCreatedAtDesc(learner.id)
+            val lastActivity = progress.filter { it.completed }.mapNotNull { it.completedAt }.maxOrNull()
 
-            val latestAttempt = attempts.maxByOrNull { it.completedAt ?: it.createdAt }
-            val latestWrong = latestAttempt?.let { attempt ->
-                quizAnswerRepo.findByAttemptId(attempt.id).count { !it.isCorrect }
-            } ?: 0
-
-            val completed = completedProgressByUser[learner.id] ?: emptyList()
-            val lastActivity = completed.maxByOrNull { it.completedAt ?: it.createdAt }?.completedAt
-            val daysSince = lastActivity?.let {
-                Duration.between(
-                    it.atZone(java.time.ZoneId.systemDefault()).toInstant(),
-                    Instant.now()
-                ).toDays()
-            }
-
-            val hasAssignments = allProgress.any { it.user.id == learner.id }
             val input = LearnerSignalInput(
                 learnerId = learner.id,
                 name = learner.name,
-                recentScores = recentScores,
-                daysSinceLastActivity = daysSince,
-                hasAssignments = hasAssignments,
-                latestWrongAnswers = latestWrong,
+                recentScores = attempts.mapNotNull { it.score }.take(5),
+                daysSinceLastActivity = lastActivity?.let { daysSince(it) },
+                hasAssignments = progress.isNotEmpty(),
+                latestWrongAnswers = latestAttempt?.let { attempt ->
+                    quizAnswerRepo.findByAttemptId(attempt.id).count { !it.isCorrect }
+                } ?: 0,
+                daysSinceFirstAssigned = progress.minOfOrNull { it.createdAt }?.let { daysSince(it) },
             )
+            val latestEvidence = latestAttempt?.let { instantOf(it.completedAt ?: it.createdAt) }
+            // Classes do not record their teacher, so tell whoever set this learner's lessons.
+            val teacherIds by lazy { lessonOwners(progress.map { it.contentId }, institutionId) }
+
             SignalCalculator.computeSignals(input).forEach { computed ->
-                val existing = flagRepo.findByLearnerIdAndSignalTypeAndStatus(learner.id, computed.type, SignalStatus.OPEN)
-                if (existing == null) {
-                    flagRepo.save(SupportFlag(
-                        learnerId = learner.id,
-                        teacherId = teacher.id,
-                        signalType = computed.type,
-                        status = SignalStatus.OPEN,
-                        reasons = computed.reason,
-                    ))
-                    notificationService.notifyTeacherOnSupportFlag(teacher.id, learner.name, computed.type.name)
-                }
+                val earlier = flagsByLearner[learner.id].orEmpty().filter { it.signalType == computed.type }
+                if (!mayRaise(computed.type, earlier, latestEvidence, Instant.now())) return@forEach
+                flagRepo.save(SupportFlag(
+                    learnerId = learner.id,
+                    teacherId = teacherIds.firstOrNull(),
+                    signalType = computed.type,
+                    status = SignalStatus.OPEN,
+                    reasons = computed.reason,
+                ))
+                teacherIds.forEach { notificationService.notifyTeacherOnSupportFlag(it, learner.name, computed.type.name) }
             }
         }
+        return learnerIds
+    }
 
-        return findByLearnerIds(learnerIds, teacher)
+    private fun lessonOwners(contentIds: List<Long>, institutionId: Long): List<Long> {
+        val ownerIds = contentRepo.findAllById(contentIds.toSet()).map { it.userId }.toSet()
+        return userRepo.findAllById(ownerIds)
+            .filter { it.institutionId == institutionId && it.role == UserRole.TEACHER && it.active }
+            .map { it.id }
+    }
+
+    private fun instantOf(time: LocalDateTime): Instant = time.atZone(ZoneId.systemDefault()).toInstant()
+
+    private fun daysSince(time: LocalDateTime): Long = Duration.between(instantOf(time), Instant.now()).toDays()
+
+    companion object {
+        /**
+         * A signal a teacher is already handling is not raised twice. One they dismissed
+         * comes back only on something new: a later quiz, or another two weeks of inactivity.
+         */
+        fun mayRaise(type: SignalType, earlier: List<SupportFlag>, latestEvidence: Instant?, now: Instant): Boolean {
+            if (earlier.any { it.status != SignalStatus.DISMISSED }) return false
+            val dismissedAt = earlier.maxOfOrNull { it.reviewedAt ?: it.createdAt } ?: return true
+            return if (type == SignalType.INACTIVITY) {
+                !now.isBefore(dismissedAt.plus(Duration.ofDays(SignalCalculator.INACTIVITY_DAYS)))
+            } else {
+                latestEvidence != null && latestEvidence.isAfter(dismissedAt)
+            }
+        }
     }
 
     fun findByLearnerIds(learnerIds: Collection<Long>, teacher: User): List<SignalView> {

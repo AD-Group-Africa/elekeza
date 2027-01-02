@@ -81,6 +81,19 @@ class SupportNeedTest : ApiTestSupport() {
         assertThat(needOf(learner)).isEqualTo(SneType.AUTISM)
     }
 
+    private fun mayChoose() =
+        get("/api/accessibility-profiles/${learner.id}", login(learner.email, password)).body!!["mayChooseSupport"].asBoolean()
+
+    @Test
+    fun `a learner chooses once, during setup`() {
+        assertThat(mayChoose()).isTrue()
+        setup("none")
+        assertThat(postJson("/api/onboarding/complete", "{}", login(learner.email, password)).status).isEqualTo(200)
+        assertThat(mayChoose()).isFalse()
+        setup("adhd")
+        assertThat(needOf(learner)).isNull()
+    }
+
     @Test
     fun `only the learner's own school may change it`() {
         val other = institutions.save(Institution(name = "Other $n")).id

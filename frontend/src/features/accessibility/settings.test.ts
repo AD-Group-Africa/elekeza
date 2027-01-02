@@ -16,7 +16,12 @@ import {
 describe('settingsFor', () => {
   it('starts each support style with its own settings', () => {
     expect(settingsFor({ supportStyle: 'standard' })).toEqual(defaultSettings);
-    expect(settingsFor({ supportStyle: 'clear_text' })).toMatchObject({ readableFont: true, readTextAloud: true });
+    expect(settingsFor({ supportStyle: 'clear_text' })).toMatchObject({
+      readableFont: true,
+      textSpacing: 'wide',
+      readTextAloud: true,
+    });
+    expect(settingsFor({ supportStyle: 'clear_text', saved: { textSpacing: 'normal' } }).textSpacing).toBe('normal');
     const all = Object.keys(STARTING_SETTINGS).map((supportStyle) => JSON.stringify(settingsFor({ supportStyle })));
     expect(new Set(all).size).toBe(5);
   });
@@ -65,6 +70,7 @@ describe('saving', () => {
       readTextAloud: true,
       textSize: 'large' as const,
       noRush: true,
+      textSpacing: 'wider' as const,
     };
     const saved = toSaved(changes, { ...defaultSettings, ...changes });
     expect(saved).toEqual({
@@ -73,6 +79,7 @@ describe('saving', () => {
       ttsEnabled: true,
       textSize: 'large',
       noRush: true,
+      textSpacing: 'wider',
     });
     expect(fromSaved(saved)).toEqual(changes);
   });
@@ -107,7 +114,13 @@ it('upgrades settings that older versions kept on the device', () => {
 it('every setting is used outside the settings code, or has a rule in globals.css', () => {
   const read = (path: string) => readFileSync(join(process.cwd(), 'src', path), 'utf8');
   const css = read('app/globals.css');
-  for (const name of ['a11y-high-contrast', 'a11y-readable-font', 'a11y-reduced-motion', 'data-text-size']) {
+  for (const name of [
+    'a11y-high-contrast',
+    'a11y-readable-font',
+    'a11y-reduced-motion',
+    'data-text-size',
+    'data-text-spacing',
+  ]) {
     expect(css).toContain(name);
   }
   const usedIn: Record<string, string> = {
@@ -121,6 +134,6 @@ it('every setting is used outside the settings code, or has a rule in globals.cs
     rewards: 'features/learner/screens/LearnerHomeScreen.tsx',
   };
   for (const [setting, file] of Object.entries(usedIn)) expect(read(file)).toContain(`settings.${setting}`);
-  const styled = ['lightTheme', 'calmMode', 'textSize', 'highContrast', 'readableFont', 'reducedMotion'];
+  const styled = ['lightTheme', 'calmMode', 'textSize', 'textSpacing', 'highContrast', 'readableFont', 'reducedMotion'];
   expect([...Object.keys(usedIn), ...styled].sort()).toEqual(Object.keys(defaultSettings).sort());
 });

@@ -187,7 +187,45 @@ MERGE PRIORITY NOTE:
     return merged
 
 
-def build_system_prompt(learner_context: LearnerContext, language: str = ENGLISH) -> str:
+# ---------------------------------------------------------------------------
+# How the learner asked to read the lesson. Added on top of the writing style.
+# The Kiswahili rules need review by a Kiswahili teacher, like prompts/sw/.
+# ---------------------------------------------------------------------------
+
+_KEEP_FACTS = {
+    ENGLISH: "Keep every fact and every key word, because the learner takes a quiz on this lesson. Never add facts, examples or numbers that are not in the source.",
+    KISWAHILI: "Hifadhi kila ukweli na kila neno muhimu, kwa sababu mwanafunzi atafanya jaribio la somo hili. Usiongeze ukweli, mifano wala namba ambazo hazimo katika maandishi ya awali.",
+}
+
+PRESENTATION_RULES = {
+    "clearer": {
+        ENGLISH: "- Write short sections, each about one idea.\n- Start each section with its main point.\n- Use the simplest wording that is still correct.\n- Use as many sections as the content needs, even if the style asks for fewer.",
+        KISWAHILI: "- Andika sehemu fupi, kila moja iwe na wazo moja.\n- Anza kila sehemu na jambo lake kuu.\n- Tumia maneno rahisi zaidi ambayo bado ni sahihi.\n- Tumia sehemu nyingi kadiri somo linavyohitaji, hata kama mtindo unaomba chache.",
+    },
+    "step_by_step": {
+        ENGLISH: "- Make each section one step. Begin its heading with \"Step 1:\", \"Step 2:\" and so on.\n- Put one idea or action in each step, in the order it happens or is best learned.\n- Say how each step leads to the next. Use as many steps as the content needs, even if the style asks for fewer sections.",
+        KISWAHILI: "- Kila sehemu iwe hatua moja. Anza kichwa chake na \"Hatua ya 1:\", \"Hatua ya 2:\" na kuendelea.\n- Weka wazo au tendo moja katika kila hatua, kwa mpangilio unaofaa kujifunza.\n- Eleza jinsi kila hatua inavyoongoza kwa inayofuata. Tumia hatua nyingi kadiri somo linavyohitaji, hata kama mtindo unaomba sehemu chache.",
+    },
+    "detailed": {
+        ENGLISH: "- Keep the full detail of the source: every explanation, example and number. Do not shorten or summarise it.\n- Explain each key word where it first appears.\n- Use as many sections as the content needs, even if the style asks for fewer. The sentence rules of the style still apply.",
+        KISWAHILI: "- Hifadhi maelezo yote ya maandishi ya awali: kila ufafanuzi, mfano na namba. Usifupishe.\n- Eleza kila neno muhimu linapotokea mara ya kwanza.\n- Tumia sehemu nyingi kadiri somo linavyohitaji, hata kama mtindo unaomba chache. Kanuni za sentensi za mtindo bado zinatumika.",
+    },
+}
+
+
+def _presentation_block(presentation: str | None, language: str) -> str:
+    if presentation is None:
+        return ""
+    return f"""
+--- HOW THE LEARNER ASKED TO READ THIS ---
+{PRESENTATION_RULES[presentation][language]}
+- {_KEEP_FACTS[language]}
+"""
+
+
+def build_system_prompt(
+    learner_context: LearnerContext, language: str = ENGLISH, presentation: str | None = None
+) -> str:
     """
     Pure function — no API call.
     Builds the complete system prompt for the AI based on learner context.
@@ -217,5 +255,5 @@ complexity and sentence structure. A learner at language_level 1 needs simpler
 language than a learner at language_level 3, even within the same style.
 """
 
-    return base_prompt + context_block
+    return base_prompt + context_block + _presentation_block(presentation, language)
 

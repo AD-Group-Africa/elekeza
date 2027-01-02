@@ -46,10 +46,11 @@ Base path `/api`. Errors are JSON with no stack traces: 400 validation, 401 `AUT
 |---|---|---|
 | Institution | `POST /api/institutions/register`; `GET /api/institutions/{id}/students`; `POST .../students/import`; `POST .../staff`; `POST .../staff/password-reset` | Public registration; otherwise SCHOOL_ADMIN of that school or platform ADMIN |
 | Classes | `POST/GET /api/attendance/classes`; `GET/POST/DELETE /api/attendance/classes/{id}/learners` | TEACHER, SCHOOL_ADMIN; tenant-scoped |
-| Content | `POST /api/content/upload/text`, `/upload/file`; `GET /api/content/lessons/{id}`; `GET /api/content/lessons/{id}/adapted?code=`; feedback and progress routes | `ContentAccessGuard` (owner, institution, assigned learner) |
+| Content | `POST /api/content/upload/text`, `/upload/file`; `GET /api/content/lessons/{id}`; `GET /api/content/lessons/{id}/adapted?code=`; feedback and progress routes; `POST /api/content/{id}/review` (owner marks a lesson as checked; required before `content/assign`) | `ContentAccessGuard` (owner, institution, assigned learner) |
 | Quiz | `GET /api/quiz/{lessonId}/start`; `POST /api/quiz/{quizId}/answer`; `POST /api/quiz/{quizId}/complete`; `GET /api/quiz/{quizId}/review` | Attempt owner; answer key never returned during the attempt |
 | Learner | `GET/PUT /api/learner/preferences`; `GET /api/progress/dashboard`; `POST /api/tutor`; `GET /api/gamification/student` | Authenticated; learner-scoped |
 | Teacher | `GET /api/teacher/students`; `GET /api/teacher/student/{id}` and sub-routes; `POST /api/teacher/content/assign`; `POST /api/teacher/guardian-link`; teacher analytics | Teacher and school roles, institution-scoped |
+| Home child's support | `PUT /api/family/children/{id}/support-need` (the child's own guardian); `PUT /api/accessibility-profiles/{id}` accepts only `readableFont` and `textSpacing` from a guardian of a home child or staff of the learner's school |
 | Guardian | `GET /api/guardian/wards`, `/wards/{id}`, `/progress`, `/learning-support`, `/reports`, `/schedule`; `GET/POST /api/guardian/messages`; `GET /api/guardian/teachers` | GUARDIAN with a currently active link; admins do not bypass |
 | Notifications | `GET /api/notifications`; `POST /api/notifications/{id}/read`; `POST /api/notifications/send` | Own inbox only; messages are written to the recipient with `senderId` |
 | Payments | `POST /api/payments/stkpush`; `POST /api/payments/callback`; `GET /api/payments/revenue` | SCHOOL_ADMIN; callback public and idempotent; revenue ADMIN |
@@ -71,7 +72,7 @@ Export contents: account fields, learner profile, accessibility settings, consen
 
 ### AI service internal API (`X-Internal-Key` required; fail-closed)
 
-`POST /ai/simplify/text`, `POST /ai/simplify/image`, `POST /ai/quiz/generate`, tutor helper routes, `POST /ai/process`, and `GET /health`. The AI service never accesses the database and never calls the backend.
+`POST /ai/simplify/text`, `POST /ai/simplify/image`, `POST /ai/quiz/generate`, tutor helper routes, `POST /ai/process`, `POST /ai/ocr` (one scanned page to text), and `GET /health`. The AI service never accesses the database and never calls the backend.
 
 ### USSD gateway contract — `POST /api/ussd/callback` (new, disabled by default)
 
@@ -103,7 +104,7 @@ See [ARCHITECTURE §5](../architecture/ARCHITECTURE.md) for the schema map, migr
 
 ## 4. AI infrastructure
 
-- **Pipeline:** stage 1 profile, stage 2 simplify, stage 3 verify, stage 4 concepts, with retry-with-correction and schema validation.
+- **Pipeline:** stage 1 profile, stage 2 simplify, stage 3 verify (every lesson), stage 4 concepts, with retry-with-correction and schema validation.
 - **Providers:** Groq (default), OpenAI, Anthropic, Google, plus a deterministic mock. `AI_CLIENT_TYPE=real` in production; the production guard rejects mock providers.
 - **Auth:** backend sends `X-Internal-Key`; an empty secret on the AI side accepts nothing. Verified live on 2026-10-03: no key returns 401 on every route including `/docs`.
 - **Safety:** diagnostic-phrase blacklist, key-term preservation, length floor, neutral learner context, no learner labels sent on the personalization path. Invalid output is never shown.

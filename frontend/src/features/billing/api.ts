@@ -92,6 +92,8 @@ export const billingApi = {
   family: () => data(apiClient.get<Family>('/family')),
   addChild: (child: { name: string; password: string; supportNeed: string; consent: boolean }) =>
     data(apiClient.post<FamilyChild>('/family/children', child)),
+  changeSupportNeed: (childId: number, sneType: string) =>
+    apiClient.put(`/family/children/${childId}/support-need`, { sneType }),
   payChild: (childId: number, phone: string, period: 'MONTH' | 'TERM') =>
     data(apiClient.post<PlanPayment>(`/family/children/${childId}/pay`, { phone, period })),
   familyPayment: (id: number) => data(apiClient.get<PlanPayment>(`/family/payments/${id}`)),
@@ -109,7 +111,11 @@ export const billingApi = {
   coverSchool: (id: number, until: string, reason: string) =>
     data(apiClient.put<Standing>(`/billing/admin/schools/${id}/covered-until`, { until, reason })),
   libraryCandidates: () =>
-    data(apiClient.get<Array<{ id: number; title: string; included: boolean }>>('/family/admin/library')),
+    data(
+      apiClient.get<Array<{ id: number; title: string; included: boolean; reviewed: boolean }>>(
+        '/family/admin/library',
+      ),
+    ),
   setInLibrary: (id: number, included: boolean) => apiClient.put(`/family/admin/library/${id}`, { included }),
 };
 

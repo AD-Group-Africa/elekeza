@@ -25,6 +25,7 @@ class FamilyController(
 ) {
     data class ChildView(val id: Long, val name: String, val signInName: String, val standing: StandingView, val payments: List<PaymentView>)
     data class AddChildRequest(val name: String? = null, val password: String? = null, val supportNeed: String? = null, val consent: Boolean = false)
+    data class SupportNeedRequest(val sneType: String? = null)
     data class LibraryLesson(val id: Long, val title: String, val opened: Boolean)
     data class LibraryRequest(val included: Boolean)
 
@@ -55,6 +56,14 @@ class FamilyController(
     fun addChild(@AuthenticationPrincipal guardian: User, @RequestBody r: AddChildRequest): ChildView {
         family.requireEnabled()
         return view(family.addChild(guardian, r.name, r.password, r.supportNeed, r.consent))
+    }
+
+    @PutMapping("/children/{id}/support-need")
+    @PreAuthorize("hasRole('GUARDIAN')")
+    fun changeSupportNeed(@AuthenticationPrincipal guardian: User, @PathVariable id: Long, @RequestBody r: SupportNeedRequest): Map<String, String> {
+        // A missing value must not wipe what is recorded.
+        val need = r.sneType ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a support need")
+        return mapOf("sneType" to family.changeSupportNeed(guardian, id, need).name)
     }
 
     @PostMapping("/children/{id}/pay")
@@ -107,7 +116,7 @@ class FamilyController(
     @GetMapping("/admin/library")
     @PreAuthorize("hasRole('ADMIN')")
     fun candidates(): List<Map<String, Any>> =
-        family.libraryCandidates().map { mapOf("id" to it.id, "title" to (it.title ?: "Untitled"), "included" to it.familyLibrary) }
+        family.libraryCandidates().map { mapOf("id" to it.id, "title" to (it.title ?: "Untitled"), "included" to it.familyLibrary, "reviewed" to (it.reviewedAt != null)) }
 
     @PutMapping("/admin/library/{id}")
     @PreAuthorize("hasRole('ADMIN')")

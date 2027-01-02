@@ -131,7 +131,9 @@ class NotificationService(
         }
 
         // Find guardians via guardian_links (learner -> guardian), not by email.
-        val guardianUserIds = guardianLinkRepo.findByLearnerId(studentId).map { it.guardianId }.toSet()
+        // A revoked or expired link must not receive the child's name or score.
+        val guardianUserIds = guardianLinkRepo.findByLearnerId(studentId)
+            .filter { it.currentlyActive() }.map { it.guardianId }.toSet()
         guardianUserIds.forEach { guardianUserId ->
             val guardianUser = userRepo.findById(guardianUserId).orElse(null) ?: return@forEach
             repo.save(Notification(

@@ -45,8 +45,19 @@ data class LearnerContext(
 
 data class SimplifyTextRequest(
     @JsonProperty("learner_context") val learnerContext: LearnerContext,
-    @JsonProperty("raw_text") val rawText: String
+    @JsonProperty("raw_text") val rawText: String,
+    /** How the learner asked to read it: clearer, step_by_step or detailed. Null = the writing style alone. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val presentation: String? = null
 )
+
+data class OcrRequest(
+    @JsonProperty("base64_image") val base64Image: String,
+    @JsonProperty("media_type") val mediaType: String
+)
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class OcrResponse(val text: String = "")
 
 data class SimplifyImageRequest(
     @JsonProperty("learner_context") val learnerContext: LearnerContext,

@@ -73,6 +73,13 @@ class RealAiClient(
         return out
     }
 
+    /** Runs inside our own AI service, so it is not recorded as AI usage. */
+    override fun readImage(image: ByteArray, mediaType: String): String? = runCatching {
+        webClient.post().uri("/ai/ocr")
+            .bodyValue(OcrRequest(java.util.Base64.getEncoder().encodeToString(image), mediaType))
+            .retrieve().bodyToMono(OcrResponse::class.java).timeout(Duration.ofSeconds(60)).block()?.text
+    }.onFailure { log.warn("Could not read a scanned page: {}", it.javaClass.simpleName) }.getOrNull()
+
     /** Free check, not recorded as AI usage. Null when the AI service does not answer. */
     fun embedStatus(): EmbedStatus? = runCatching {
         webClient.get().uri("/ai/embed/status").retrieve()

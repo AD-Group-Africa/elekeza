@@ -34,6 +34,12 @@ data class AccessibilityProfile(
 ) {
     companion object {
         /**
+         * What a parent or teacher may change for a learner. The rest of the
+         * screen belongs to the learner.
+         */
+        val HELPER_KEYS = setOf("readableFont", "textSpacing")
+
+        /**
          * The complete, enforced settings contract. Keys map onto the existing
          * frontend theme/TTS systems:
          *  - theme: "dark" | "light" | "calm" (token system themes)
@@ -52,6 +58,7 @@ data class AccessibilityProfile(
             "ttsRate" to setOf("number:0.5-2.0"),
             "plainLanguage" to setOf("boolean"),
             "textSize" to setOf("small", "medium", "large"),
+            "textSpacing" to setOf("normal", "wide", "wider"),
             "readableFont" to setOf("boolean"),
             "readingGuide" to setOf("boolean"),
             "oneSectionAtATime" to setOf("boolean"),

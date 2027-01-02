@@ -144,13 +144,45 @@ object TextAdaptation {
             "you have an intellectual disability", "you are dyslexic", "diagnosed with"
         )
 
-        fun validate(original: String, adapted: String): List<String> {
+        private val WORD = Regex("\\p{L}{5,}")
+        private val NUMBER = Regex("\\d+(?:[.,]\\d+)*")
+        /** "Step 1", or "1." at the start of a line, counts the steps. It is not a fact. */
+        private val STEP_LABEL = Regex("(?im)\\b(?:step|part|hatua ya|sehemu ya)\\s+\\d+\\b|^\\s*\\d+\\s*[.:)](?!\\d)")
+        private val NUMBER_WORDS = mapOf(
+            "one" to "1", "two" to "2", "three" to "3", "four" to "4", "five" to "5", "six" to "6",
+            "seven" to "7", "eight" to "8", "nine" to "9", "ten" to "10", "eleven" to "11", "twelve" to "12",
+            "twenty" to "20", "thirty" to "30", "forty" to "40", "fifty" to "50", "sixty" to "60",
+            "seventy" to "70", "eighty" to "80", "ninety" to "90", "hundred" to "100", "thousand" to "1000",
+            "moja" to "1", "mbili" to "2", "tatu" to "3", "nne" to "4", "tano" to "5", "sita" to "6",
+            "saba" to "7", "nane" to "8", "tisa" to "9", "kumi" to "10",
+            "ishirini" to "20", "thelathini" to "30", "arobaini" to "40", "hamsini" to "50", "mia" to "100", "elfu" to "1000",
+        )
+
+        /** Simpler wording changes word endings, so words are compared by how they begin. */
+        private fun stems(text: String): Set<String> = WORD.findAll(text.lowercase()).map { it.value.take(5) }.toSet()
+
+        private fun numbers(text: String): Set<String> =
+            NUMBER.findAll(text).map { it.value.replace(",", "") }.toSet()
+
+        /** [keyTerms] are the lesson's own key words. Without them, a share of its longer words must remain. */
+        fun validate(original: String, adapted: String, keyTerms: Collection<String> = emptyList()): List<String> {
             val issues = mutableListOf<String>()
             val lower = adapted.lowercase()
-            DIAGNOSTIC_PHRASES.forEach { if (lower.contains(it)) issues += "contains diagnostic phrasing" }
-            val originalTerms = original.lowercase().split(Regex("\\W+")).filter { it.length > 4 }.toSet()
-            val missing = originalTerms - adapted.lowercase().split(Regex("\\W+")).toSet()
-            if (missing.size > originalTerms.size / 2) issues += "adapted output loses too many key terms"
+            if (DIAGNOSTIC_PHRASES.any { it in lower }) issues += "contains diagnostic phrasing"
+
+            val kept = stems(adapted)
+            val terms = keyTerms.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            val lost = terms.count { term -> term !in lower && stems(term).let { it.isEmpty() || !kept.containsAll(it) } }
+            val source = stems(original)
+            val tooFew = if (terms.isNotEmpty()) lost * 3 > terms.size
+                else source.isNotEmpty() && source.count { it in kept } * 5 < source.size
+            if (tooFew) issues += "adapted output loses too many key terms"
+
+            val known = numbers(original) +
+                Regex("\\p{L}+").findAll(original.lowercase()).mapNotNull { NUMBER_WORDS[it.value] }
+            val invented = numbers(STEP_LABEL.replace(adapted, "")) - known
+            if (invented.isNotEmpty()) issues += "adapted output has numbers that are not in the lesson"
+
             if (adapted.length < original.length / 4) issues += "adapted output implausibly short"
             return issues
         }

@@ -8,3 +8,6 @@ export const ROLE_PALETTE_STORAGE_KEY = 'elekeza-role-palette';
 
 /** Settings changed here that the server does not have yet (features/accessibility/unsavedSettings). */
 export const UNSAVED_SETTINGS_KEY = 'elekeza-settings-unsaved';
+
+/** Set when a signed-in person opens the front page, so the next visit does not flash the visitors' version. */
+export const HAS_SIGNED_IN_STORAGE_KEY = 'elekeza-has-signed-in';

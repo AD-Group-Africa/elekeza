@@ -12,6 +12,7 @@ import { Alert, Button, ButtonLink, Card, Field, LoadingState, PageHeader, TextI
 import { ROUTES } from '@/config/routes';
 import { getErrorMessage } from '@/lib/api';
 import { lessonKeys, lessonsApi, type EditableLesson, type LessonEdit } from '../api';
+import { LessonReview } from '../components/LessonReview';
 
 const MAX_OPTIONS = 4;
 
@@ -37,10 +38,13 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 function LessonForm({ loaded }: { loaded: EditableLesson }) {
   const queryClient = useQueryClient();
   const [lesson, setLesson] = useState<LessonEdit>(loaded.lesson);
+  const [unsaved, setUnsaved] = useState(false);
+  const [reviewed, setReviewed] = useState(loaded.reviewed);
   const save = useMutation({
     mutationFn: () => lessonsApi.saveEdit(loaded.id, lesson),
     onSuccess: async (saved) => {
       setLesson(saved.lesson);
+      setUnsaved(false);
       queryClient.setQueryData(lessonKeys.edit(loaded.id), saved);
       await queryClient.invalidateQueries({ queryKey: lessonKeys.detail(loaded.id) });
       await queryClient.invalidateQueries({ queryKey: lessonKeys.list });
@@ -48,6 +52,7 @@ function LessonForm({ loaded }: { loaded: EditableLesson }) {
   });
   const update = (change: Partial<LessonEdit>) => {
     save.reset(); // "Saved" must not stay on screen next to unsaved changes
+    setUnsaved(true);
     setLesson((current) => ({ ...current, ...change }));
   };
   const { sections, keyTerms, questions } = lesson;
@@ -215,7 +220,9 @@ function LessonForm({ loaded }: { loaded: EditableLesson }) {
       {save.isError && (
         <Alert tone="error">{getErrorMessage(save.error, 'Your changes were not saved. Please try again.')}</Alert>
       )}
-      {save.isSuccess && <Alert tone="success">Saved. Learners now see the corrected lesson.</Alert>}
+      {save.isSuccess && (
+        <Alert tone="success">Saved. Learners who have this lesson now see the corrected version.</Alert>
+      )}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" loading={save.isPending} data-testid="lesson-edit-save">
           Save changes
@@ -224,6 +231,9 @@ function LessonForm({ loaded }: { loaded: EditableLesson }) {
           View lesson
         </ButtonLink>
       </div>
+      <Card title="Ready for learners?">
+        <LessonReview lessonId={loaded.id} reviewed={reviewed} unsaved={unsaved} onReviewed={() => setReviewed(true)} />
+      </Card>
     </form>
   );
 }

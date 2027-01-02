@@ -31,39 +31,33 @@ class QuizProvisioner(
     }
     private val locks = ConcurrentHashMap<Long, Any>()
 
-    fun quizFor(content: Content, creatorId: Long): Quiz {
+    /** Null when the lesson has no usable questions yet. Nothing is stored then, so a teacher can still add them. */
+    fun quizFor(content: Content, creatorId: Long): Quiz? {
         quizRepo.findFirstByContentIdOrderByIdAsc(content.id)?.let { return it }
+        val questions = aiQuizParser.parse(content.simplifiedText).orEmpty()
+        if (questions.isEmpty()) return null
         val lock = locks.computeIfAbsent(content.id) { Any() }
         synchronized(lock) {
             return newTransaction.execute {
-                quizRepo.findFirstByContentIdOrderByIdAsc(content.id) ?: create(content, creatorId)
+                quizRepo.findFirstByContentIdOrderByIdAsc(content.id) ?: create(content, creatorId, questions)
             }!!
         }
     }
 
-    private fun create(content: Content, creatorId: Long): Quiz {
+    private fun create(content: Content, creatorId: Long, questions: List<ParsedAiQuestion>): Quiz {
         val quiz = quizRepo.save(Quiz(contentId = content.id, userId = creatorId))
-        val parsed = aiQuizParser.parse(content.simplifiedText)
-        if (parsed != null) {
-            // Real AI questions — never substitute placeholders when the
-            // stored quiz section exists but is broken/empty.
-            questionRepo.saveAll(parsed.map { p ->
-                QuizQuestion(
-                    quizId = quiz.id,
-                    question = p.question,
-                    optionA = p.optionA,
-                    optionB = p.optionB,
-                    optionC = p.optionC,
-                    optionD = p.optionD,
-                    correctOption = p.correctOption,
-                    explanation = p.explanation
-                )
-            })
-        } else {
-            // No stored AI quiz at all — placeholder fallback.
-            questionRepo.save(QuizQuestion(quizId = quiz.id, question = "What is the main idea of this lesson?", optionA = "Option A", optionB = "Option B", optionC = "Option C", optionD = "Option D", correctOption = "A", explanation = "Review the lesson content"))
-            questionRepo.save(QuizQuestion(quizId = quiz.id, question = "What is a key concept from this lesson?", optionA = "Option A", optionB = "Option B", optionC = "Option C", optionD = "Option D", correctOption = "B", explanation = "Check the lesson for details"))
-        }
+        questionRepo.saveAll(questions.map { p ->
+            QuizQuestion(
+                quizId = quiz.id,
+                question = p.question,
+                optionA = p.optionA,
+                optionB = p.optionB,
+                optionC = p.optionC,
+                optionD = p.optionD,
+                correctOption = p.correctOption,
+                explanation = p.explanation
+            )
+        })
         return quiz
     }
 }

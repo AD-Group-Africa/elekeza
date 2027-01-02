@@ -15,7 +15,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { ButtonLink } from '@/components/ui';
 import { ROUTES } from '@/config/routes';
-import { useAccessibilitySettings } from '@/features/accessibility';
+import { useAccessibilitySettings, useChangeSettings } from '@/features/accessibility';
 import { useAuth } from '@/features/auth';
 import { LearningCompanion } from '@/features/learner';
 import { useLearnerPreferences } from '@/features/learner/api';
@@ -60,6 +60,7 @@ export default function LessonScreen() {
   const [pickedMode, setPickedMode] = useState<boolean>();
   const [pickedVersion, setPickedVersion] = useState<AdaptationCode | null>();
   const { settings } = useAccessibilitySettings();
+  const changeSettings = useChangeSettings();
 
   if (lessonQuery.isLoading) return <CenteredMessage state="thinking" message="Getting your lesson ready…" />;
   if (lessonQuery.isError || !lessonQuery.data) {
@@ -97,7 +98,7 @@ export default function LessonScreen() {
     ? null
     : pickedVersion !== undefined
       ? pickedVersion
-      : startingVersion(prefs, settings.stepByStepLessons);
+      : startingVersion(prefs, settings.stepByStepLessons, lesson.tailored);
   const companionLine =
     prefs.dial?.value === 'encouraging'
       ? 'You’re doing well — let’s keep going.'
@@ -107,7 +108,20 @@ export default function LessonScreen() {
       ? quizQuery.data
       : null;
   const statusLabel = lesson.status ? (LESSON_STATUS_LABEL[lesson.status] ?? lesson.status) : '';
-  const visible = readingMode ? [currentSection] : sections.map((_, idx) => idx);
+  const visible = readingMode && !version ? [currentSection] : sections.map((_, idx) => idx);
+  const sectionList = (
+    <div className="space-y-4">
+      {visible.map((idx) => (
+        <LessonSection
+          key={idx}
+          section={sections[idx]}
+          index={idx}
+          total={total}
+          showPosition={readingMode && !version}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-20">
@@ -137,6 +151,22 @@ export default function LessonScreen() {
             }
           >
             Reading mode: one section at a time
+          </button>
+        )}
+        {/* With fewer choices it still shows while the font is on, so it can always be turned off here. */}
+        {isStudent && (settings.readableFont || !settings.fewerChoices) && (
+          <button
+            type="button"
+            onClick={() => changeSettings({ readableFont: !settings.readableFont })}
+            aria-pressed={settings.readableFont}
+            className={cn(
+              'rounded-xl border px-3.5 py-2 text-sm transition',
+              settings.readableFont
+                ? 'border-purple-400 bg-purple-600 text-white'
+                : 'border-purple-300/20 text-purple-200 hover:bg-white/10',
+            )}
+          >
+            Easy-read font: {settings.readableFont ? 'on' : 'off'}
           </button>
         )}
       </div>
@@ -177,13 +207,16 @@ export default function LessonScreen() {
       )}
 
       {version ? (
-        <AdaptedLessonView key={version} lessonId={id} code={version} />
+        <AdaptedLessonView
+          key={version}
+          lessonId={id}
+          code={version}
+          // Until the learner picks a version, the checked lesson stays readable whenever theirs is not there.
+          asWritten={pickedVersion === undefined ? sectionList : undefined}
+          tailored={lesson.tailored}
+        />
       ) : (
-        <div className="space-y-4">
-          {visible.map((idx) => (
-            <LessonSection key={idx} section={sections[idx]} index={idx} total={total} showPosition={readingMode} />
-          ))}
-        </div>
+        sectionList
       )}
 
       {!atEnd && !version && (

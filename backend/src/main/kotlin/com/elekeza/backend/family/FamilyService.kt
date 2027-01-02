@@ -91,6 +91,10 @@ class FamilyService(
         return child
     }
 
+    /** Works even while the plan is switched off: the child still learns with this setting. */
+    fun changeSupportNeed(guardian: User, childId: Long, need: String?) =
+        supportNeeds.saveByParent(guardian, ownChild(guardian, childId), need)
+
     private fun newSignInName(name: String): String {
         val first = Normalizer.normalize(name.substringBefore(' '), Normalizer.Form.NFD).lowercase().replace(Regex("[^a-z]"), "").ifEmpty { "learner" }
         repeat(20) {
@@ -129,6 +133,10 @@ class FamilyService(
     fun setInLibrary(actor: User, contentId: Long, included: Boolean) {
         val lesson = libraryCandidates().firstOrNull { it.id == contentId }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found")
+        // No teacher stands between these lessons and a child, so the check cannot be skipped.
+        if (included && lesson.reviewedAt == null) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Check this lesson and its quiz answers before you add it")
+        }
         contents.save(lesson.copy(familyLibrary = included))
         auditLog.log(action = "FAMILY_LIBRARY_CHANGED", category = "FAMILY", userId = actor.id, detail = "content=$contentId included=$included")
     }

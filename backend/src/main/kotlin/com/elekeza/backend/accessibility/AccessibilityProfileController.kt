@@ -16,10 +16,10 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 
 /**
- * Accessibility profile service. A learner always controls their own profile;
- * staff/admins of the learner's institution may set it on their behalf (e.g.
- * during device setup); guardians may READ the profile of their linked ward
- * so they can support the same settings at home. Settings are validated
+ * Accessibility profile service. Everyone controls all of their own settings.
+ * Staff of a learner's school, and the parent of a child who learns at home,
+ * may change only [AccessibilityProfile.HELPER_KEYS] for that learner.
+ * Guardians of a school's learner may read the settings. Settings are validated
  * against [AccessibilityProfile.ALLOWED_KEYS] — unknown keys are rejected.
  */
 @Service
@@ -30,6 +30,7 @@ class AccessibilityProfileService(
     private val guardianLinkRepository: com.elekeza.backend.institution.GuardianLinkRepository,
     private val objectMapper: ObjectMapper,
     private val learnerProfiles: LearnerProfileRepository,
+    private val supportNeeds: SupportNeedService,
 ) {
     data class SettingsRequest(val settings: Map<String, Any>)
 
@@ -42,11 +43,13 @@ class AccessibilityProfileService(
             // Only what someone chose. The starting settings follow from supportStyle.
             "settings" to settings,
             "supportStyle" to SupportNeedService.styleOf(learnerProfiles.findByUserId(userId)?.sneType),
+            // True only for a learner who is still setting up and whom nobody has set up yet.
+            "mayChooseSupport" to (actor.id == userId && supportNeeds.learnerMayChoose(actor)),
         )
     }
 
     fun updateProfile(actor: User, userId: Long, req: SettingsRequest): Map<String, Any> {
-        requireWriteAccess(actor, userId)
+        requireWriteAccess(actor, userId, req.settings.keys)
         // Validate the whole map before persisting anything.
         req.settings.forEach { (key, value) ->
             val spec = AccessibilityProfile.ALLOWED_KEYS[key]
@@ -105,18 +108,20 @@ class AccessibilityProfileService(
         throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to view this accessibility profile")
     }
 
-    private fun requireWriteAccess(actor: User, userId: Long) {
+    private fun requireWriteAccess(actor: User, userId: Long, keys: Set<String>) {
         if (actor.id == userId) return
-        if (targetExists(userId) == null) throw ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")
-        when (actor.role) {
-            UserRole.ADMIN -> return
-            UserRole.TEACHER, UserRole.SCHOOL_ADMIN -> {
-                val target = targetExists(userId)!!
-                if (actor.institutionId != null && actor.institutionId == target.institutionId) return
-            }
-            else -> {}
+        val target = targetExists(userId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")
+        if (actor.role == UserRole.ADMIN) return
+        val helps = target.role == UserRole.STUDENT && when (actor.role) {
+            UserRole.TEACHER, UserRole.SCHOOL_ADMIN -> actor.institutionId != null && actor.institutionId == target.institutionId
+            UserRole.GUARDIAN -> target.institutionId == null &&
+                guardianLinkRepository.findByGuardianId(actor.id).any { it.learnerId == userId && it.currentlyActive() }
+            else -> false
         }
-        throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to change this accessibility profile")
+        if (!helps) throw ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to change this accessibility profile")
+        if (!AccessibilityProfile.HELPER_KEYS.containsAll(keys)) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can change only the font and the text spacing. The learner chooses the rest.")
+        }
     }
 }
 

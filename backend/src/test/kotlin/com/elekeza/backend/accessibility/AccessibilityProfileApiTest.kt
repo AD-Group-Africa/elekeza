@@ -15,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * Accessibility profile behavior over real HTTP:
  *  - a learner reads/updates their own profile
- *  - teachers of the same institution can set a learner's profile
- *  - guardians can READ a linked ward's profile but never WRITE it
+ *  - teachers of the same institution can set a learner's font and spacing only
+ *  - guardians can READ a school learner's profile but never WRITE it
  *  - unlinked guardians and other tenants get 403/404
  *  - unknown keys and out-of-range values are rejected
  */
@@ -45,7 +45,7 @@ class AccessibilityProfileApiTest : ApiTestSupport() {
 
         val out = putProfile(
             session, learner.id,
-            """{"settings":{"theme":"calm","textScale":1.4,"ttsEnabled":true,"ttsRate":0.9,"reducedMotion":true,"textSize":"large","readableFont":true,"readingGuide":true,
+            """{"settings":{"theme":"calm","textScale":1.4,"ttsEnabled":true,"ttsRate":0.9,"reducedMotion":true,"textSize":"large","textSpacing":"wide","readableFont":true,"readingGuide":true,
                 "oneSectionAtATime":true,"stepByStepLessons":true,"fewerChoices":true,"breakReminders":true,"noRush":true,"rewards":false}}"""
         )
         assertThat(out.response.status).isEqualTo(200)
@@ -58,7 +58,7 @@ class AccessibilityProfileApiTest : ApiTestSupport() {
     }
 
     @Test
-    fun `teacher of the same institution can set a learner profile`() {
+    fun `teacher of the same institution can set only a learner's font and spacing`() {
         val teacherEmail = "a11y-teacher-${System.nanoTime()}@example.com"
         createUser(teacherEmail, "teacherpass1", "A11y Teacher", UserRole.TEACHER, 1)
         val session = login(teacherEmail, "teacherpass1")
@@ -67,9 +67,16 @@ class AccessibilityProfileApiTest : ApiTestSupport() {
             UserRole.STUDENT, 1
         )
 
-        val out = putProfile(session, learner.id, """{"settings":{"plainLanguage":true}}""")
+        val out = putProfile(session, learner.id, """{"settings":{"readableFont":true,"textSpacing":"wide"}}""")
         assertThat(out.response.status).isEqualTo(200)
-        assertThat(out.response.contentAsString).contains("plainLanguage")
+        assertThat(out.response.contentAsString).contains("readableFont")
+
+        // Mixed with a setting that is the learner's own, nothing is saved.
+        assertThat(putProfile(session, learner.id, """{"settings":{"textSpacing":"wider","theme":"dark"}}""").response.status).isEqualTo(403)
+        assertThat(getProfile(session, learner.id).response.contentAsString).contains("\"wide\"").doesNotContain("dark")
+
+        val colleague = createUser("a11y-colleague-${System.nanoTime()}@example.com", "teacherpass1", "Colleague", UserRole.TEACHER, 1)
+        assertThat(putProfile(session, colleague.id, """{"settings":{"readableFont":true}}""").response.status).isEqualTo(403)
     }
 
     @Test
@@ -88,8 +95,9 @@ class AccessibilityProfileApiTest : ApiTestSupport() {
         val read = getProfile(session, learner.id)
         assertThat(read.response.status).isEqualTo(200)
 
-        val write = putProfile(session, learner.id, """{"settings":{"theme":"light"}}""")
-        assertThat(write.response.status).isEqualTo(403)
+        for (setting in listOf(""""theme":"light"""", """"readableFont":true""")) {
+            assertThat(putProfile(session, learner.id, "{\"settings\":{$setting}}").response.status).isEqualTo(403)
+        }
     }
 
     @Test

@@ -7,4 +7,7 @@ interface AiClient {
     fun adaptiveResponse(request: AdaptiveResponseRequest): AdaptiveResponseJSON
     fun wrongAnswerFlow(request: WrongAnswerFlowRequest): WrongAnswerFlowJSON
     fun tutorChat(request: TutorChatRequest): TutorChatResponse
+
+    /** The text on one scanned page, empty for a blank page. Null when it could not be read. */
+    fun readImage(image: ByteArray, mediaType: String): String? = null
 }

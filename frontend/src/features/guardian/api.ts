@@ -20,6 +20,8 @@ export interface Ward {
 
 /** GET /api/guardian/wards/{id} */
 export interface WardDetail extends Omit<Ward, 'id'> {
+  /** No school: the parent sets up this child's learning support. */
+  learnsAtHome?: boolean;
   recentQuizzes?: { lessonId?: number; score?: number; date?: string }[];
   progressHistory?: { date?: string; score?: number }[];
 }

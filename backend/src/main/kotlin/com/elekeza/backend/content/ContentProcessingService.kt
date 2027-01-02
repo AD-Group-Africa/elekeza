@@ -12,7 +12,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 /**
  * Runs the AI adaptation pipeline for stored content.
@@ -38,7 +37,7 @@ class ContentProcessingService(
 
     data class ProcessResult(val adapted: Boolean, val message: String)
 
-    @Transactional
+    // Not one transaction: the AI calls can take minutes and would hold a database connection.
     fun process(contentId: Long, sneType: String?): ProcessResult {
         val content = contentRepository.findById(contentId)
             .orElseThrow { IllegalArgumentException("Content $contentId not found") }
@@ -46,7 +45,7 @@ class ContentProcessingService(
         val raw = content.rawText?.trim()
         if (raw.isNullOrEmpty()) {
             contentRepository.save(content.withSimplified(null, newStatus = ContentStatus.READY))
-            return ProcessResult(false, "No readable text to simplify — content stored as-is")
+            return ProcessResult(false, "We could not read any text in this file. If it is a scan, try a clearer one of up to ${TextExtractor.MAX_SCANNED_PAGES} pages, or paste the text instead.")
         }
 
         if (!aiClientType.equals("real", ignoreCase = true)) {

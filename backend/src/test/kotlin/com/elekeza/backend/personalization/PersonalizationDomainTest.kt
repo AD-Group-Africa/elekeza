@@ -83,6 +83,25 @@ class PersonalizationDomainTest {
         assertThat(TextAdaptation.AdaptationSafety.validate(source, faithful)).isEmpty()
     }
 
+    @Test
+    fun `safety accepts simpler words but not a missing key word`() {
+        val simpler = "A fraction is a piece of something. The top number is the numerator. The bottom one is the denominator."
+        val terms = listOf("Numerator", "Denominator")
+        assertThat(TextAdaptation.AdaptationSafety.validate(source, simpler, terms)).isEmpty()
+        val vague = "A fraction is a piece of something. One number goes on the top and one goes on the bottom."
+        assertThat(TextAdaptation.AdaptationSafety.validate(source, vague, terms)).anyMatch { it.contains("key terms") }
+    }
+
+    @Test
+    fun `safety rejects numbers the lesson does not have`() {
+        val lesson = "Water boils at 100 degrees. It has three states. Pi is about 3.14."
+        fun issues(text: String) = TextAdaptation.AdaptationSafety.validate(lesson, text)
+        assertThat(issues("Water boils at 90 degrees. It has 3 states.")).anyMatch { it.contains("numbers") }
+        // Step labels are not facts, and a number word may become a digit.
+        assertThat(issues("Step 1: Heat\nWater boils at 100 degrees.\n\nStep 2\nWater has 3 states.")).isEmpty()
+        assertThat(issues("1. Water boils at 100 degrees.\n2. Water has states.\n3.14 is about pi.")).isEmpty()
+    }
+
     // ── SignalAccumulator: evidence before change, decay, no labelling ──────
 
     @Test

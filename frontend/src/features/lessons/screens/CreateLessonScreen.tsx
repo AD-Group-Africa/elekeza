@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, Eye, Send, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Eye, Pencil, Send, Upload } from 'lucide-react';
 import { Alert, Button, Card, Field, PageHeader, TextInput, Textarea } from '@/components/ui';
 import { ROUTES } from '@/config/routes';
 import { getErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { lessonKeys, lessonsApi, type UploadResult } from '../api';
+import { LessonReview } from '../components/LessonReview';
 
 const STEPS = ['Details', 'Upload', 'Preview', 'Assign'] as const;
 
@@ -20,11 +21,13 @@ export default function CreateLessonScreen() {
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState<UploadResult | null>(null);
+  const [reviewed, setReviewed] = useState(false);
 
   const upload = useMutation({
     mutationFn: () => (file ? lessonsApi.uploadFile(file) : lessonsApi.uploadText(topic, text)),
     onSuccess: async (res) => {
       setResult(res);
+      setReviewed(false);
       setStep(2);
       await queryClient.invalidateQueries({ queryKey: lessonKeys.list });
     },
@@ -36,6 +39,7 @@ export default function CreateLessonScreen() {
     setFile(null);
     setText('');
     setResult(null);
+    setReviewed(false);
     upload.reset();
   };
 
@@ -132,12 +136,23 @@ export default function CreateLessonScreen() {
             {previewMessage}
           </p>
           {result?.lessonId != null && (
-            <Link
-              href={ROUTES.lesson(result.lessonId)}
-              className="flex items-center gap-1 text-purple-300 hover:text-white"
-            >
-              <Eye size={18} aria-hidden="true" /> Preview Lesson
-            </Link>
+            <>
+              <div className="flex flex-wrap gap-4">
+                <Link
+                  href={ROUTES.lesson(result.lessonId)}
+                  className="flex items-center gap-1 text-purple-300 hover:text-white"
+                >
+                  <Eye size={18} aria-hidden="true" /> Preview Lesson
+                </Link>
+                <Link
+                  href={ROUTES.editLesson(result.lessonId)}
+                  className="flex items-center gap-1 text-purple-300 hover:text-white"
+                >
+                  <Pencil size={18} aria-hidden="true" /> Check the quiz and make corrections
+                </Link>
+              </div>
+              <LessonReview lessonId={result.lessonId} reviewed={reviewed} onReviewed={() => setReviewed(true)} />
+            </>
           )}
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setStep(1)}>
@@ -153,7 +168,9 @@ export default function CreateLessonScreen() {
       {step === 3 && (
         <Card padding="lg" title="Assign" className="space-y-4">
           <p className="text-purple-300">
-            Lesson created! Assign it to your students from the{' '}
+            {reviewed
+              ? 'Lesson created and checked! Assign it to your students from the'
+              : 'Lesson created! Once you have marked it as checked, assign it from the'}{' '}
             <Link href="/teacher/assignments" className="text-purple-400 underline">
               Assignments
             </Link>{' '}

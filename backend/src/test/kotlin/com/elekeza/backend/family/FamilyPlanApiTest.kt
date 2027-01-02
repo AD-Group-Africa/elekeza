@@ -59,7 +59,7 @@ class FamilyPlanApiTest : ApiTestSupport() {
     private fun libraryLesson(title: String): Long {
         val admin = createUser("team-$title-$n@test.local", password, "Team", UserRole.ADMIN)
         val id = contents.save(
-            Content(userId = admin.id, title = title, status = ContentStatus.READY, rawText = "Text", simplifiedText = """{"text":"Text"}""")
+            Content(userId = admin.id, title = title, status = ContentStatus.READY, rawText = "Text", simplifiedText = """{"text":"Text"}""", reviewedAt = java.time.LocalDateTime.now())
         ).id
         assertThat(putJson("/api/family/admin/library/$id", """{"included":true}""", login(admin.email, password)).status).isEqualTo(200)
         return id
@@ -139,12 +139,92 @@ class FamilyPlanApiTest : ApiTestSupport() {
     }
 
     @Test
+    fun `a parent changes their home child's support need, font and spacing, and nothing else`() {
+        val parent = newParent("e")
+        val child = addChild(parent).body!!
+        val id = child["id"].asLong()
+        val kid = login(child["signInName"].asText(), password)
+        val need = { who: Cookie, body: String -> putJson("/api/family/children/$id/support-need", body, who).status }
+        val settings = { who: Cookie, body: String -> putJson("/api/accessibility-profiles/$id", """{"settings":$body}""", who).status }
+        val screen = { get("/api/accessibility-profiles/$id", kid).body!! }
+
+        assertThat(screen()["supportStyle"].asText()).isEqualTo("clear_text")
+        assertThat(need(parent, """{"sneType":"ADHD"}""")).isEqualTo(200)
+        assertThat(screen()["supportStyle"].asText()).isEqualTo("quick_start")
+        assertThat(need(parent, """{"sneType":"SOMETHING"}""")).isEqualTo(400)
+        assertThat(need(parent, "{}")).isEqualTo(400)
+        assertThat(settings(parent, """{"readableFont":true,"textSpacing":"wider"}""")).isEqualTo(200)
+        assertThat(screen()["settings"]["textSpacing"].asText()).isEqualTo("wider")
+        assertThat(settings(parent, """{"rewards":false}""")).isEqualTo(403)
+
+        // The child keeps control of the screen, but not of the recorded need.
+        assertThat(settings(kid, """{"readableFont":false}""")).isEqualTo(200)
+        assertThat(need(kid, """{"sneType":"NONE"}""")).isEqualTo(403)
+
+        val detail = get("/api/guardian/wards/$id", parent).body!!
+        assertThat(detail["sneType"].asText()).isEqualTo("ADHD")
+        assertThat(detail["learnsAtHome"].asBoolean()).isTrue()
+
+        val stranger = newParent("f")
+        val teacher = createUser("t-home-$n@test.local", password, "T", UserRole.TEACHER, institutions.save(Institution(name = "Near $n")).id)
+        assertThat(need(stranger, """{"sneType":"NONE"}""")).isEqualTo(404)
+        assertThat(settings(stranger, """{"readableFont":true}""")).isEqualTo(403)
+        val staff = login(teacher.email, password)
+        assertThat(settings(staff, """{"readableFont":true}""")).isEqualTo(403)
+        assertThat(putJson("/api/teacher/student/$id/support-need", """{"sneType":"NONE"}""", staff).status).isEqualTo(403)
+
+        links.saveAndFlush(links.findByLearnerId(id).single().copy(revokedAt = Instant.now()))
+        assertThat(need(parent, """{"sneType":"NONE"}""")).isEqualTo(404)
+        assertThat(settings(parent, """{"readableFont":true}""")).isEqualTo(403)
+    }
+
+    @Test
+    fun `when a parent records no support need, the child cannot choose one in setup`() {
+        val parent = newParent("g")
+        val child = addChild(parent).body!!
+        putJson("/api/family/children/${child["id"].asLong()}/support-need", """{"sneType":"NONE"}""", parent)
+        val kid = login(child["signInName"].asText(), password)
+        postJson("/api/onboarding/profile", """{"preferredLanguage":"en","ageGroup":"CHILD","cognitiveProfiles":["autism"]}""", kid)
+        val screen = get("/api/accessibility-profiles/${child["id"].asLong()}", kid).body!!
+        assertThat(screen["supportStyle"].asText()).isEqualTo("standard")
+        assertThat(screen["mayChooseSupport"].asBoolean()).isFalse()
+    }
+
+    @Test
+    fun `a parent cannot change a school learner's support need`() {
+        val parent = newParent("h")
+        val school = institutions.save(Institution(name = "School H $n")).id
+        val pupil = createUser("pupil-h-$n@test.local", password, "Pupil", UserRole.STUDENT, school)
+        links.save(GuardianLink(guardianId = users.findByEmail("parent-h-$n@test.local")!!.id, learnerId = pupil.id))
+        assertThat(putJson("/api/family/children/${pupil.id}/support-need", """{"sneType":"ADHD"}""", parent).status).isEqualTo(404)
+        assertThat(get("/api/guardian/wards/${pupil.id}", parent).body!!["learnsAtHome"].asBoolean()).isFalse()
+    }
+
+    @Test
     fun `a school's lesson can never be put in the home library`() {
         val school = institutions.save(Institution(name = "Owner $n")).id
         val teacher = createUser("owner-$n@test.local", password, "Owner", UserRole.TEACHER, school)
         val lesson = contents.save(Content(userId = teacher.id, title = "Theirs", status = ContentStatus.READY)).id
         val admin = createUser("team-$n@test.local", password, "Team", UserRole.ADMIN)
         assertThat(putJson("/api/family/admin/library/$lesson", """{"included":true}""", login(admin.email, password)).status).isEqualTo(404)
+    }
+
+    @Test
+    fun `a lesson nobody has checked cannot be put in the home library`() {
+        val admin = createUser("team-check-$n@test.local", password, "Team", UserRole.ADMIN)
+        val lesson = contents.save(
+            Content(
+                userId = admin.id, title = "Unchecked $n", status = ContentStatus.READY,
+                simplifiedText = """{"lesson":{"title":"T","sections":[{"heading":"A","body":"Text"}],"key_terms":[]},"quiz":{"questions":[
+                    {"id":"q1","text":"Q?","options":[{"id":"a","text":"Yes"},{"id":"b","text":"No"}],"correct_id":"a","explanation":""}]}}""",
+            )
+        ).id
+        val session = login(admin.email, password)
+        val add = { putJson("/api/family/admin/library/$lesson", """{"included":true}""", session).status }
+
+        assertThat(add()).isEqualTo(409)
+        assertThat(postJson("/api/content/$lesson/review", "{}", session).status).isEqualTo(200)
+        assertThat(add()).isEqualTo(200)
     }
 
     @Test

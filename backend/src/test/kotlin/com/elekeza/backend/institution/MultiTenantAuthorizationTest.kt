@@ -73,7 +73,8 @@ class MultiTenantAuthorizationTest : ApiTestSupport() {
         createdUsers += listOf(adminA, adminB, teacherB, studentB)
 
         contentB = contentRepo.save(Content(
-            userId = teacherB.id, title = "Beta lesson ${random}", status = ContentStatus.READY
+            userId = teacherB.id, title = "Beta lesson ${random}", status = ContentStatus.READY,
+            reviewedAt = java.time.LocalDateTime.now(),
         ))
         createdContentB = contentB
     }

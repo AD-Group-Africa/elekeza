@@ -4,7 +4,17 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Eye, Pencil, Upload } from 'lucide-react';
-import { Alert, Button, ButtonLink, Card, EmptyState, LoadingState, PageHeader, TextInput } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  TextInput,
+} from '@/components/ui';
 import { ROUTES } from '@/config/routes';
 import { getErrorMessage } from '@/lib/api';
 import { flattenObjectives, useCurriculumTree } from '@/features/curriculum/api';
@@ -103,7 +113,14 @@ export default function TeacherLessonsScreen() {
               >
                 <div className="space-y-2">
                   <h2 className="font-semibold text-purple-200">{lesson.title}</h2>
-                  <p className="text-sm text-purple-300">{STATUS_LABEL[lesson.status] ?? lesson.status}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-sm text-purple-300">
+                    {STATUS_LABEL[lesson.status] ?? lesson.status}
+                    {lesson.status === 'READY' && (
+                      <Badge tone={lesson.reviewed ? 'success' : 'warning'}>
+                        {lesson.reviewed ? 'Checked' : 'Not checked yet'}
+                      </Badge>
+                    )}
+                  </p>
                   {objectives.length > 0 && (
                     <LessonObjectiveSelect
                       lessonId={lesson.id}

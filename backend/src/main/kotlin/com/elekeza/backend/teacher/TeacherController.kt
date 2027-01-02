@@ -93,6 +93,9 @@ class TeacherController(
         if (teacher.role != UserRole.ADMIN && content.userId != teacher.id) {
             throw SecurityException("Content is not owned by this teacher")
         }
+        if (content.reviewedAt == null) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Check this lesson and its quiz answers before you assign it")
+        }
         // Deduplicate accidental re-assignments: an existing LessonProgress row
         // for the same (student, content) is an idempotent no-op, not a duplicate.
         var assigned = 0

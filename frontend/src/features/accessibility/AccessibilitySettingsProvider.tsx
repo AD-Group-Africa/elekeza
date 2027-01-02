@@ -54,6 +54,7 @@ export function AccessibilitySettingsProvider({ children }: { children: ReactNod
     const drawn = themeOnScreen(settings);
     document.documentElement.setAttribute('data-theme', drawn);
     document.documentElement.setAttribute('data-text-size', settings.textSize);
+    document.documentElement.setAttribute('data-text-spacing', settings.textSpacing);
     document.body.classList.toggle('calm-mode', drawn === 'calm');
     for (const [key, className] of Object.entries(BODY_CLASSES)) {
       document.body.classList.toggle(className, settings[key as AccessibilityBooleanKey]);

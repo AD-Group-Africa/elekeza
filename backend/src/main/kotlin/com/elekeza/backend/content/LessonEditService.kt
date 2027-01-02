@@ -35,7 +35,7 @@ data class LessonEdit(
     val questions: List<EditableQuestion> = emptyList(),
 )
 
-data class EditableLesson(val id: Long, val lesson: LessonEdit, val quizLocked: Boolean)
+data class EditableLesson(val id: Long, val lesson: LessonEdit, val quizLocked: Boolean, val reviewed: Boolean)
 
 /**
  * Lets a teacher correct a lesson the AI wrote: the text, the key terms and the
@@ -90,8 +90,7 @@ class LessonEditService(
 
         val document = documentOf(content)
         val quizLocked = isQuizLocked(contentId)
-        // With no stored quiz the learner gets placeholder questions, so an
-        // existing quiz may be corrected but not emptied.
+        // An existing quiz may be corrected but not emptied: a lesson is finished by taking its quiz.
         val hadQuestions = quizParser.parse(content.simplifiedText).orEmpty().isNotEmpty()
         if (hadQuestions && !quizLocked && edit.questions.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Keep at least one quiz question")
@@ -117,6 +116,22 @@ class LessonEditService(
             )
         )
         auditLogService.log(action = "LESSON_EDITED", category = "CONTENT", userId = user.id, detail = "contentId=$contentId")
+        return view(saved)
+    }
+
+    /** The teacher confirms the lesson and its answers are right. Only then can it be assigned. */
+    @Transactional
+    fun review(user: User, contentId: Long): EditableLesson {
+        val content = requireEditable(user, contentId)
+        val current = view(content)
+        if (current.lesson.sections.none { it.body.isNotBlank() }) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "This lesson has no text yet. Add some before you mark it as checked")
+        }
+        if (current.lesson.questions.isEmpty() && !current.quizLocked) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "This lesson has no quiz yet. Add at least one question before you mark it as checked")
+        }
+        val saved = contentRepository.save(content.copy(reviewedAt = LocalDateTime.now(), reviewedBy = user.id))
+        auditLogService.log(action = "LESSON_REVIEWED", category = "CONTENT", userId = user.id, detail = "contentId=$contentId")
         return view(saved)
     }
 
@@ -151,6 +166,7 @@ class LessonEditService(
                 questions = questions,
             ),
             quizLocked = isQuizLocked(content.id),
+            reviewed = content.reviewedAt != null,
         )
     }
 
@@ -194,4 +210,14 @@ class LessonEditController(private val lessonEditService: LessonEditService) {
         @RequestBody edit: LessonEdit,
         @AuthenticationPrincipal user: User,
     ): ResponseEntity<EditableLesson> = ResponseEntity.ok(lessonEditService.save(user, id, edit))
+}
+
+@RestController
+@RequestMapping("/api/content/{id}/review")
+@PreAuthorize("hasAnyRole('TEACHER', 'SCHOOL_ADMIN', 'ADMIN')")
+class LessonReviewController(private val lessonEditService: LessonEditService) {
+
+    @PostMapping
+    fun review(@PathVariable id: Long, @AuthenticationPrincipal user: User): ResponseEntity<EditableLesson> =
+        ResponseEntity.ok(lessonEditService.review(user, id))
 }

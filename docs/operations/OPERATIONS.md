@@ -102,11 +102,14 @@ Do not run `pytest -m "not live"` alone: it overrides the default marker and ena
 ## 5. Database and migrations
 
 - Flyway owns the schema. `ddl-auto: validate` in production fails boot on drift.
-- Fresh database: run the backend once on the prod profile with a clean database and confirm all 26 migrations applied and `users = 0` (or 1 when `PLATFORM_ADMIN_*` is set).
+- Fresh database: run the backend once on the prod profile with a clean database and confirm all 28 migrations applied and `users = 0` (or 1 when `PLATFORM_ADMIN_*` is set).
 - Verify with `bash scripts/staging-gate.sh --keep-db`, then drop the gate database when done.
 - The two lesson-search tables are created by the backend at startup, not by Flyway, so a database without `pgvector` still starts. They hold only copies and can be dropped.
 - The database image is now `pgvector/pgvector:pg16`. It uses another C library than `postgres:16-alpine`, so do not reuse a data volume made with the old image: dump and restore instead.
-- Never edit an applied migration. Ship `V27__...` forward. Roll back code by redeploying the previous build; roll back data only from a verified backup into a new database.
+- `V28__lesson_review.sql` records that a teacher checked a lesson. Lessons already assigned or in the home library count as checked; the rest must be checked before they can be assigned.
+- Learning-support signals are worked out daily at 06:00 Nairobi time by `SupportSignalJob`, and when a teacher opens the page.
+- Scanned PDFs (up to 20 pages) are read by Tesseract on the AI service's machine. Without it, the teacher is told that the file could not be read.
+- Never edit an applied migration. Ship `V29__...` forward. Roll back code by redeploying the previous build; roll back data only from a verified backup into a new database.
 - Restore drill: dump, restore into a disposable database, verify Flyway history and log in, then drop the restored database.
 
 ## 6. Deployment

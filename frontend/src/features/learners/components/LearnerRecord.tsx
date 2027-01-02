@@ -20,6 +20,7 @@ import { CompetencyList } from '@/features/curriculum/components/CompetencyList'
 import { teacherApi, teacherKeys } from '@/features/teacher/api';
 import { getErrorMessage } from '@/lib/api';
 import { isSchoolAdmin } from '@/lib/roles';
+import { ReadingHelpForm } from './ReadingHelpForm';
 import { SupportNeedPanel } from './SupportNeedPanel';
 import { formatDate } from '@/lib/format';
 
@@ -118,6 +119,9 @@ export function LearnerRecord({ learnerId, learnerName }: { learnerId: number; l
       )}
 
       <SupportNeedPanel learnerId={learnerId} />
+      <Card title="Font and spacing">
+        <ReadingHelpForm learnerId={learnerId} />
+      </Card>
       <LearnerConsentPanel learnerId={learnerId} />
       {isSchoolAdmin(user?.role) && <GuardianLinksPanel learnerId={learnerId} />}
       {isSchoolAdmin(user?.role) && <LearnerPasswordPanel learnerId={learnerId} learnerName={learnerName} />}

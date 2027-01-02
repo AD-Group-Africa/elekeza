@@ -41,6 +41,8 @@ class GuardianWardDetailController(
             // Relationship label for this guardian-learner bond.
             "relationship" to link.relationship,
             "sneType" to (profile?.sneType?.name ?: "NONE"),
+            // The parent sets up a child who learns at home; a school sets up its own learners.
+            "learnsAtHome" to (learner.institutionId == null),
             "lessonsCompleted" to completed.size,
             "lessonsPending" to (progress.size - completed.size),
             "averageScore" to avgScore,

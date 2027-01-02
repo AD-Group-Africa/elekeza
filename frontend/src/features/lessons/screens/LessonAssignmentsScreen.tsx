@@ -15,6 +15,7 @@ import {
   Select,
   Toast,
 } from '@/components/ui';
+import { getErrorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useStudents } from '@/features/teacher/api';
 import { lessonKeys, lessonsApi, useLessonList } from '../api';
@@ -74,11 +75,17 @@ export default function LessonAssignmentsScreen() {
               <Select id="assign-lesson" value={contentId} onChange={(e) => setContentId(e.target.value)} required>
                 <option value="">Choose a lesson…</option>
                 {(lessons.data ?? []).map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.title}
+                  <option key={l.id} value={l.id} disabled={!l.reviewed}>
+                    {l.reviewed ? l.title : `${l.title} (not checked yet)`}
                   </option>
                 ))}
               </Select>
+              {(lessons.data ?? []).some((l) => !l.reviewed) && (
+                <p className="mt-1 text-sm text-purple-300">
+                  To assign a lesson that is not checked yet, open it with Edit on the Lessons page and mark it as
+                  checked.
+                </p>
+              )}
             </Field>
             <Field id="assign-student" label="Student">
               <Select id="assign-student" value={studentId} onChange={(e) => setStudentId(e.target.value)} required>
@@ -93,7 +100,9 @@ export default function LessonAssignmentsScreen() {
             <Button type="submit" loading={assign.isPending}>
               Assign
             </Button>
-            {assign.isError && <Alert tone="error">Failed to create assignment.</Alert>}
+            {assign.isError && (
+              <Alert tone="error">{getErrorMessage(assign.error, 'Failed to create assignment.')}</Alert>
+            )}
           </form>
         </Card>
       )}

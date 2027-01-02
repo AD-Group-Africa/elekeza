@@ -42,18 +42,31 @@ test('a parent signs up, adds a child and pays, and the child starts a lesson', 
   // Elekeza's own team writes a lesson and puts it in the home library.
   await login(page, ADMIN.email, ADMIN.password)
   await page.evaluate(async (lessonTitle) => {
+    const edited = {
+      title: lessonTitle,
+      sections: [{ heading: 'Seeds', body: 'Seeds need water, air and warmth to grow.' }],
+      questions: [{ text: 'What do seeds need?', options: ['Water', 'Sand'], correct: 0 }],
+    }
     await fetch('/api/auth/csrf')
     const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)![1])
-    const response = await fetch('/api/content/upload/text', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
-      body: JSON.stringify({ title: lessonTitle, text: 'Seeds need water, air and warmth to grow.' }),
-    })
-    if (!response.ok) throw new Error(`upload: ${response.status}`)
+    const send = async (method: string, path: string, body: unknown) => {
+      const headers = { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token }
+      const response = await fetch(path, { method, headers, body: JSON.stringify(body) })
+      if (!response.ok) throw new Error(`${path}: ${response.status}`)
+      return response.json()
+    }
+    const text = edited.sections[0].body
+    const { lessonId } = await send('POST', '/api/content/upload/text', { title: lessonTitle, text })
+    await send('PUT', `/api/content/lessons/${lessonId}/edit`, edited)
   }, title)
   await page.goto('/super-admin/billing')
-  await page.getByLabel(title).click()
-  await expect(page.getByLabel(title)).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: title })).toBeDisabled()
+  await page.getByRole('link', { name: `Check this lesson first: ${title}` }).click()
+  await page.getByTestId('lesson-review').click()
+  await expect(page.getByText('You have checked this lesson. It is ready to assign.')).toBeVisible()
+  await page.goto('/super-admin/billing')
+  await page.getByRole('checkbox', { name: title }).click()
+  await expect(page.getByRole('checkbox', { name: title })).toBeChecked()
   await noSeriousProblems(page, 'plans and payments page')
   await shot(page, 'admin')
 
@@ -83,9 +96,30 @@ test('a parent signs up, adds a child and pays, and the child starts a lesson', 
   await page.getByRole('button', { name: 'Pretend the payment went through' }).click()
   await expect(page.getByText(/Payment received/)).toBeVisible()
 
+  // The parent sets up the child's learning support, without a school.
+  await page.getByRole('link', { name: 'See progress or change learning support for Baraka' }).click()
+  await page.getByLabel('What support does your child need?').selectOption('DYSLEXIA')
+  const font = page.getByRole('switch', { name: 'Easy-read font' })
+  await expect(font).toBeChecked()
+  await expect(page.getByLabel('Text spacing')).toHaveValue('wide')
+  await page.getByLabel('Text spacing').selectOption('wider')
+  await expect(page.getByLabel('Text spacing')).toBeEnabled()
+  await font.click()
+  await expect(font).toBeEnabled()
+  await expect(font).not.toBeChecked()
+  await noSeriousProblems(page, "parent's learning support page")
+  await shot(page, 'home-support')
+
   await page.waitForLoadState('networkidle').catch(() => {})
   await page.context().clearCookies()
   await login(page, signInName, 'child1234')
+  // The child's screen follows the parent's choice, and setup does not ask the child about support.
+  await expect(page.locator('html')).toHaveAttribute('data-text-spacing', 'wider')
+  await expect(page.locator('body')).not.toHaveClass(/a11y-readable-font/)
+  await page.goto('/onboarding/profile')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByText(/Your parent or teacher looks after your learning support/)).toBeVisible()
+  await expect(page.getByRole('radio')).toHaveCount(0)
   await page.goto('/student-lessons')
   await page.getByRole('button', { name: `Start ${title}` }).click()
   await expect(page).toHaveURL(/\/lesson\/\d+/)

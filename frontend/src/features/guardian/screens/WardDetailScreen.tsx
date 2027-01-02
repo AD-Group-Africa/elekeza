@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth';
 import GuardianLinksPanel from '@/features/admin/components/GuardianLinksPanel';
 import { formatDate } from '@/lib/format';
 import { isSchoolAdmin } from '@/lib/roles';
+import { HomeSupportPanel } from '../components/HomeSupportPanel';
 import { guardianApi, guardianKeys } from '../api';
 import DailyDigest from '../components/DailyDigest';
 import { WardActivity } from '../components/WardActivity';
@@ -88,6 +89,9 @@ export default function WardDetailScreen() {
 
         <DailyDigest wardId={id} />
 
+        {user?.role === 'GUARDIAN' && w.learnsAtHome && (
+          <HomeSupportPanel childId={Number(id)} need={w.sneType || 'NONE'} />
+        )}
         {isSchoolAdmin(user?.role) && <GuardianLinksPanel learnerId={id} />}
 
         <div className="my-6 grid grid-cols-2 gap-4 md:grid-cols-4">

@@ -89,6 +89,31 @@ class NotificationServiceTest {
     }
 
     @Test
+    fun `guardians whose link ended are told nothing`() {
+        val service = NotificationService(notificationRepo, userRepo, guardianLinkRepo, contentRepo, smsService)
+        val studentId = 3L
+        val past = java.time.Instant.now().minusSeconds(60)
+        Mockito.`when`(userRepo.findById(studentId)).thenReturn(Optional.of(user(studentId, null)))
+        Mockito.`when`(contentRepo.findById(9L)).thenReturn(Optional.empty())
+        Mockito.`when`(guardianLinkRepo.findByLearnerId(studentId)).thenReturn(
+            listOf(
+                GuardianLink(guardianId = 301, learnerId = studentId, revokedAt = past),
+                GuardianLink(guardianId = 302, learnerId = studentId, expiresAt = past),
+                GuardianLink(guardianId = 303, learnerId = studentId, isActive = false),
+            )
+        )
+        listOf(301L, 302L, 303L).forEach {
+            Mockito.`when`(userRepo.findById(it)).thenReturn(Optional.of(user(it, "+254700000$it")))
+        }
+        Mockito.`when`(smsProvider.validateRecipient(anyString())).thenReturn(null)
+
+        service.notifyGuardianOnQuizComplete(studentId, 9L, 84.0)
+
+        Mockito.verify(notificationRepo, Mockito.never()).save(Mockito.any(Notification::class.java))
+        Mockito.verify(smsProvider, Mockito.never()).sendMessage(anyString(), anyString())
+    }
+
+    @Test
     fun `MockSmsProvider records dispatch for test verification`() {
         val mock = MockSmsProvider()
         val service = SmsService(mock)

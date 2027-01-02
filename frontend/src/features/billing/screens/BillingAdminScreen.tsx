@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Field, LoadError, LoadingState, PageHeader, Select, TextInput } from '@/components/ui';
+import { ROUTES } from '@/config/routes';
 import { getErrorMessage } from '@/lib/api';
 import { formatDate, formatKes } from '@/lib/format';
 import { billingApi, billingKeys, type BillingOverview, type Plan } from '../api';
@@ -142,16 +144,26 @@ function LibraryPicker() {
   return (
     <ul className="space-y-2">
       {lessons.map((l) => (
-        <li key={l.id}>
+        <li key={l.id} className="flex flex-wrap items-center gap-3">
           <label className="flex cursor-pointer items-center gap-3">
             <input
               type="checkbox"
               checked={l.included}
+              disabled={!l.included && !l.reviewed}
               onChange={(e) => change.mutate({ id: l.id, included: e.target.checked })}
               className="h-5 w-5 rounded"
             />
             {l.title}
           </label>
+          {!l.reviewed && (
+            <Link
+              href={ROUTES.editLesson(l.id)}
+              className="text-sm underline"
+              aria-label={`Check this lesson first: ${l.title}`}
+            >
+              Check this lesson first
+            </Link>
+          )}
         </li>
       ))}
     </ul>
@@ -218,8 +230,8 @@ export default function BillingAdminScreen() {
         <h2 className="mb-1 text-lg font-semibold">Home lesson library</h2>
         <p className="mb-3 text-sm text-fg-muted">
           {data.familyEnabled
-            ? 'Children on the Family plan choose from the ticked lessons. Tick a lesson only after a teacher has checked it.'
-            : 'The Family plan is off. Tick lessons a teacher has checked, then switch it on in the server settings.'}
+            ? 'Children on the Family plan choose from the ticked lessons. A lesson can be ticked once it is marked as checked.'
+            : 'The Family plan is off. Check and tick lessons, then switch it on in the server settings.'}
         </p>
         <LibraryPicker />
       </Card>

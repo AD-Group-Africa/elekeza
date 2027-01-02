@@ -12,8 +12,6 @@ from models.errors import AIServiceError, ErrorResponse, ERROR_SCHEMA_INVALID
 
 logger = logging.getLogger(__name__)
 
-WORD_THRESHOLD = 500  # Stage 3 only fires above this
-
 VERIFY_PROMPT = """
 You are a content verification assistant. You will be given:
 1. The original source text
@@ -56,18 +54,11 @@ async def verify(
 ) -> LessonJSON:
     """
     Stage 3 — verification pass.
-    Only fires when raw_text exceeds 500 words.
+    Runs on every lesson: a short text can be distorted as easily as a long one.
     Checks simplified lesson for meaning distortions against the original.
     Applies targeted corrections if issues found.
     Returns updated LessonJSON with stage_flags set correctly.
     """
-    word_count = len(raw_text.split())
-
-    # Gate — only fire above threshold
-    if word_count <= WORD_THRESHOLD:
-        logger.info(f"Stage 3 skipped — {word_count} words (threshold: {WORD_THRESHOLD})")
-        return lesson_json
-
     # Mark verification as triggered
     lesson_json.stage_flags.verification_triggered = True
 

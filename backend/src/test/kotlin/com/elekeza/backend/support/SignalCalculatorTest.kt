@@ -2,6 +2,8 @@ package com.elekeza.backend.support
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
 
 class SignalCalculatorTest {
 
@@ -10,6 +12,7 @@ class SignalCalculatorTest {
         daysSinceLastActivity: Long? = null,
         hasAssignments: Boolean = true,
         latestWrongAnswers: Int = 0,
+        daysSinceFirstAssigned: Long? = null,
     ) = LearnerSignalInput(
         learnerId = 1L,
         name = "Amina",
@@ -17,6 +20,7 @@ class SignalCalculatorTest {
         daysSinceLastActivity = daysSinceLastActivity,
         hasAssignments = hasAssignments,
         latestWrongAnswers = latestWrongAnswers,
+        daysSinceFirstAssigned = daysSinceFirstAssigned,
     )
 
     @Test
@@ -71,8 +75,36 @@ class SignalCalculatorTest {
 
     @Test
     fun `flags never-started learners who have assigned work`() {
-        val signals = SignalCalculator.computeSignals(input(daysSinceLastActivity = null, hasAssignments = true))
+        val signals = SignalCalculator.computeSignals(input(daysSinceLastActivity = null, daysSinceFirstAssigned = 14))
         assertThat(signals.map { it.type }).contains(SignalType.INACTIVITY)
+    }
+
+    @Test
+    fun `a lesson assigned days ago is not yet inactivity`() {
+        assertThat(SignalCalculator.computeSignals(input(daysSinceFirstAssigned = 3))).isEmpty()
+    }
+
+    @Test
+    fun `a signal comes back only on something new`() {
+        val now = Instant.now()
+        fun daysAgo(days: Long) = now.minus(Duration.ofDays(days))
+        fun flag(type: SignalType, status: SignalStatus, reviewedAt: Instant? = null) =
+            SupportFlag(learnerId = 1, signalType = type, status = status, reasons = "r", reviewedAt = reviewedAt)
+        fun raise(type: SignalType, flags: List<SupportFlag>, evidence: Instant?) =
+            SupportService.mayRaise(type, flags, evidence, now)
+        val low = SignalType.LOW_PERFORMANCE
+        val idle = SignalType.INACTIVITY
+
+        assertThat(raise(low, emptyList(), daysAgo(1))).isTrue()
+        assertThat(raise(low, listOf(flag(low, SignalStatus.OPEN)), now)).isFalse()
+        assertThat(raise(low, listOf(flag(low, SignalStatus.ACKNOWLEDGED, daysAgo(9))), now)).isFalse()
+
+        val dismissed = listOf(flag(low, SignalStatus.DISMISSED, daysAgo(5)))
+        assertThat(raise(low, dismissed, daysAgo(6))).describedAs("same quiz as before").isFalse()
+        assertThat(raise(low, dismissed, daysAgo(1))).describedAs("a later quiz").isTrue()
+
+        assertThat(raise(idle, listOf(flag(idle, SignalStatus.DISMISSED, daysAgo(13))), daysAgo(30))).isFalse()
+        assertThat(raise(idle, listOf(flag(idle, SignalStatus.DISMISSED, daysAgo(14))), daysAgo(30))).isTrue()
     }
 
     @Test

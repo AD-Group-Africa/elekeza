@@ -207,7 +207,8 @@ class ShowcaseDataInitializer(
                 status = ContentStatus.READY,
                 rawText = spec.raw,
                 simplifiedText = lessonJson(spec),
-                wordCount = spec.raw.split(Regex("\\s+")).size
+                wordCount = spec.raw.split(Regex("\\s+")).size,
+                reviewedAt = java.time.LocalDateTime.now(),
             ))
             contentIds += content.id
             seedQuiz(content.id, spec.owner.id, spec.quizQuestions())

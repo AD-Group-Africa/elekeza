@@ -15,6 +15,8 @@ export interface Lesson {
   status?: string;
   sections?: LessonSection[];
   keyTerms?: Record<string, string>;
+  /** For a learner: open in the version written for them. */
+  tailored?: boolean;
 }
 
 /** GET /api/content/list — the signed-in teacher's lessons. */
@@ -24,6 +26,8 @@ export interface LessonListItem {
   status: 'READY' | 'PROCESSING' | 'UPLOADING' | 'FAILED' | string;
   /** Linked curriculum objective; 0 or missing = not linked. */
   objectiveId?: number;
+  /** A teacher confirmed it is correct. Only these can be assigned. */
+  reviewed?: boolean;
 }
 
 export interface UploadResult {
@@ -54,6 +58,7 @@ export interface AdaptedLesson {
   source: string;
   cached: boolean;
   originalAvailable: boolean;
+  aiWritten?: boolean;
 }
 
 /** The parts of a lesson a teacher can correct. `correct` is a position in `options`, from 0. */
@@ -70,6 +75,7 @@ export interface EditableLesson {
   lesson: LessonEdit;
   /** True once a learner has opened the quiz; its questions then stay as they are. */
   quizLocked: boolean;
+  reviewed: boolean;
 }
 
 /** GET /api/content/search */
@@ -92,6 +98,7 @@ export const ADAPTATIONS: Array<{ code: AdaptationCode; label: string; hint: str
 export function startingVersion(
   preferences: Record<string, { value: string; source: string } | undefined>,
   stepByStepLessons: boolean,
+  tailored = false,
 ): AdaptationCode | null {
   const chosen = (key: string) => (preferences[key]?.source === 'SYSTEM' ? undefined : preferences[key]?.value);
   const style = chosen('explanationStyle');
@@ -99,7 +106,7 @@ export function startingVersion(
   if (style === 'EXAMPLE_FIRST') return 'clearer';
   if (stepByStepLessons) return 'step_by_step';
   if (chosen('density') === 'SPACIOUS') return 'spaced';
-  return null;
+  return tailored ? 'clearer' : null;
 }
 
 export const lessonsApi = {
@@ -108,6 +115,7 @@ export const lessonsApi = {
   getEdit: (id: string | number) => apiClient.get<EditableLesson>(`/content/lessons/${id}/edit`).then((r) => r.data),
   saveEdit: (id: string | number, lesson: LessonEdit) =>
     apiClient.put<EditableLesson>(`/content/lessons/${id}/edit`, lesson).then((r) => r.data),
+  review: (id: string | number) => apiClient.post<EditableLesson>(`/content/${id}/review`, {}).then((r) => r.data),
   list: () => apiClient.get<LessonListItem[]>('/content/list').then((r) => r.data),
   adapted: (id: string | number, code: AdaptationCode) =>
     apiClient.get<AdaptedLesson>(`/content/lessons/${id}/adapted`, { params: { code } }).then((r) => r.data),

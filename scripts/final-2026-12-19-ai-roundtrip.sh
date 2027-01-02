@@ -42,6 +42,9 @@ then echo "PASS  real AI produced adapted lesson + quiz"; pass=$((pass+1)); else
 LESSON_ID=$(python -c 'import json,sys; print(json.load(open(sys.argv[1])).get("lessonId") or 0)' "$TMP/upload.json")
 
 SID=$(curl -s -b "$TMP/teacher.jar" "$API/teacher/students" | python -c 'import json,sys; d=json.load(sys.stdin); m=[s for s in d if s.get("email")=="student@elekeza.app"]; print((m or d)[0]["id"])')
+REVIEW_CODE=$(curl -s -o /dev/null -w "%{http_code}" -b "$TMP/teacher.jar" \
+  -H "X-XSRF-TOKEN: $TTOKEN" -H 'Content-Type: application/json' -X POST "$API/content/$LESSON_ID/review" -d '{}')
+check "teacher marks the lesson as checked" 200 "$REVIEW_CODE"
 ASSIGN_CODE=$(curl -s -o "$TMP/assign.json" -w "%{http_code}" -b "$TMP/teacher.jar" \
   -H "X-XSRF-TOKEN: $TTOKEN" -H 'Content-Type: application/json' \
   -X POST "$API/teacher/content/assign" \

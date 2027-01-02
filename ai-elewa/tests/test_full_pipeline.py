@@ -257,8 +257,8 @@ def test_simplify_text_all_profiles_all_samples(profile, text_index, text):
         f"sample: {text_index} — body: {resp.text[:200]}"
     )
     assert_lesson_json(resp.json(), profile_label)
-    assert resp.json()["stage_flags"]["verification_triggered"] is False, (
-        f"Stage 3 should NOT fire for short text — profile: {profile_label}"
+    assert resp.json()["stage_flags"]["verification_triggered"] is True, (
+        f"Stage 3 should fire for short text too — profile: {profile_label}"
     )
     print(f"✅ simplify/text — {profile_label} — sample {text_index}")
 

@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROLE_PALETTES } from '@/features/accessibility/rolePalette';
 
@@ -115,13 +115,27 @@ describe('theme tokens', () => {
         }
       }
     }
-    const sources = [tokens, remaps, globals, tailwind, ...sourceFiles(SRC).map((f) => readFileSync(f, 'utf8'))];
+    // A feature's css module may declare its own variables, on a plain class so that
+    // no theme lacks them. They count only inside that feature's folder.
+    const files = sourceFiles(SRC).map((path) => ({ path, text: readFileSync(path, 'utf8') }));
+    const local = files
+      .filter((f) => f.path.endsWith('.module.css'))
+      .map((f) => ({
+        folder: dirname(f.path) + sep,
+        names: new Set(
+          [...stripComments(f.text).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .filter((m) => /^\.[\w-]+$/.test(m[1].trim()))
+            .flatMap((m) => [...declared(m[2])]),
+        ),
+      }));
+    const shared = [tokens, remaps, globals, tailwind].map((text) => ({ path: '', text }));
     const missing = new Set<string>();
-    for (const text of sources) {
+    for (const { path, text } of [...shared, ...files]) {
+      const own = (name: string) => local.some((l) => path.startsWith(l.folder) && l.names.has(name));
       for (const m of stripComments(text).matchAll(/var\((--[\w-]+)/g)) {
         const name = m[1];
         // tailwind's own runtime variables are set by its utilities
-        if (!name.startsWith('--tw-') && !available.has(name)) missing.add(name);
+        if (!name.startsWith('--tw-') && !available.has(name) && !own(name)) missing.add(name);
       }
     }
     expect([...missing].sort()).toEqual([]);

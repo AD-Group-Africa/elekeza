@@ -31,12 +31,10 @@ data class ParsedAiQuestion(
  *
  * Return contract:
  *  - `null` — there is genuinely no stored quiz (blank text, non-JSON, no
- *    "quiz" object, or no "questions" array). Callers may fall back to
- *    placeholder questions here.
+ *    "quiz" object, or no "questions" array).
  *  - empty list — a "quiz" section exists but every question was malformed.
- *    Callers must NOT silently substitute placeholder questions: the AI
- *    content is present but broken, so the problem should surface instead
- *    of being masked by generic rows.
+ *    Either way the lesson has no quiz yet. Never substitute made-up
+ *    questions: learners would be marked on them.
  *  - otherwise the parseable questions, with malformed entries skipped so no
  *    corrupt QuizQuestion rows are ever created.
  */

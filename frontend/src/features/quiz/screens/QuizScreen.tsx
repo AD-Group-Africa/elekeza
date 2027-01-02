@@ -67,8 +67,9 @@ export default function QuizScreen() {
     return (
       <div className="space-y-3 p-6">
         <p className="text-purple-200">
-          This practice quiz isn&apos;t available right now. You can keep reading the lesson and come back to it in a
-          moment.
+          {getErrorStatus(quizQuery.error) === 409
+            ? 'This quiz is not ready yet. You can keep reading the lesson.'
+            : 'This practice quiz isn’t available right now. You can keep reading the lesson and come back to it in a moment.'}
         </p>
         <ButtonLink href="/student-home">Back to your home</ButtonLink>
       </div>

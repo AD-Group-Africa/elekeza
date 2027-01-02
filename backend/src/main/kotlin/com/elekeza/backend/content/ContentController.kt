@@ -30,6 +30,7 @@ class ContentController(
     private val accessGuard: ContentAccessGuard,
     private val storageProvider: StorageProvider,
     private val subscriptions: com.elekeza.backend.billing.SubscriptionService,
+    private val adaptations: com.elekeza.backend.personalization.ContentAdaptationService,
     @Value("\${app.upload-dir:uploads}") private val uploadDirPath: String
 ) {
 
@@ -218,6 +219,8 @@ class ContentController(
                 "id" to c.id,
                 "title" to (c.title ?: "Untitled"),
                 "status" to c.status.name,
+                // Only lessons a teacher has checked can be assigned.
+                "reviewed" to (c.reviewedAt != null),
                 // Curriculum objective this lesson is mapped to (0 = not mapped).
                 "objectiveId" to (c.objectiveId ?: 0L)
             )}
@@ -229,7 +232,9 @@ class ContentController(
         val content = contentRepository.findById(id)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found") }
         accessGuard.requireAccess(user, content)
-        return LessonView.render(content, objectMapper)
+        // Tells the lesson page to open in the learner's own version. It never says why.
+        val tailored = user.role == com.elekeza.backend.auth.UserRole.STUDENT && adaptations.isTailored(user)
+        return LessonView.render(content, objectMapper) + ("tailored" to tailored)
     }
 
     // ── GET /api/content/files/{id} ─────────────────────────────────────────

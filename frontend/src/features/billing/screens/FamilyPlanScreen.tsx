@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Card, LoadError, LoadingState, PageHeader } from '@/components/ui';
@@ -40,6 +41,11 @@ function ChildPlan({
       <p>{planSentence(child.standing)}</p>
       <p className="mt-1 text-sm text-fg-muted">
         Signs in with <span className="font-semibold text-fg">{child.signInName}</span>
+      </p>
+      <p className="mt-1 text-sm">
+        <Link href={`/guardian/wards/${child.id}`} className="underline underline-offset-2 hover:no-underline">
+          See progress or change learning support<span className="sr-only"> for {child.name}</span>
+        </Link>
       </p>
 
       <fieldset className="mt-5">

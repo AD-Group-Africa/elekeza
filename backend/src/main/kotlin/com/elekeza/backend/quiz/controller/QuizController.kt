@@ -46,6 +46,15 @@ class QuizController(
         // A learner may only start a quiz for content they can access.
         contentAccessGuard.requireAccess(user, content)
 
+        // Starting a quiz fixes its questions, so a teacher looking at one must not do it.
+        if (user.role != UserRole.STUDENT) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can take a quiz")
+        }
+        // One quiz per lesson, safe when several learners start it at once.
+        val quiz = quizProvisioner.quizFor(content, user.id)
+        val questions = quiz?.let { questionRepo.findByQuizId(it.id) }.orEmpty()
+        if (quiz == null || questions.isEmpty()) throw ResponseStatusException(HttpStatus.CONFLICT, "This quiz is not ready yet")
+
         // Telemetry: lesson opened for practice (best-effort).
         runCatching {
             engagementService.record(user, com.elekeza.backend.analytics.EngagementService.EventRequest(
@@ -54,11 +63,6 @@ class QuizController(
                 refId = lessonId,
             ))
         }
-
-        // One quiz per lesson, safe when several learners start it at once.
-        val quiz = quizProvisioner.quizFor(content, user.id)
-        val questions = questionRepo.findByQuizId(quiz.id)
-        if (questions.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND, "No questions")
 
         // Create a pending attempt
         val attempt = attemptRepo.save(QuizAttempt(quizId = quiz.id, userId = user.id, totalQuestions = questions.size))

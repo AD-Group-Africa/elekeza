@@ -116,8 +116,16 @@ test('a teacher corrects a lesson and assigns it to a learner', async ({ page })
   await page.goto('/teacher/lessons')
   await page.getByRole('link', { name: `Edit ${title}` }).click()
   await page.locator('#section-body-0').fill('Corrected by the teacher.')
+  await page.getByRole('button', { name: 'Add a question' }).click()
+  await page.locator('#question-0').fill('What does water turn into?')
+  for (const [i, answer] of ['Vapour', 'Sand', 'Stone', 'Salt'].entries()) {
+    await page.getByLabel(`Question 1, answer ${i + 1}`).fill(answer)
+  }
+  await expect(page.getByTestId('lesson-review')).toBeDisabled()
   await page.getByTestId('lesson-edit-save').click()
-  await expect(page.getByText('Saved. Learners now see the corrected lesson.')).toBeVisible()
+  await expect(page.getByText('Saved. Learners who have this lesson now see the corrected version.')).toBeVisible()
+  await page.getByTestId('lesson-review').click()
+  await expect(page.getByText('You have checked this lesson. It is ready to assign.')).toBeVisible()
   await page.getByRole('link', { name: 'View lesson' }).click()
   await expect(page.getByText('Corrected by the teacher.')).toBeVisible()
 

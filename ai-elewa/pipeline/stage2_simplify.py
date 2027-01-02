@@ -1,6 +1,5 @@
 import json
 import logging
-from pydantic import ValidationError
 
 import config
 from ai_client import complete
@@ -54,6 +53,16 @@ Rules:
 """
 
 
+CORRECTION_NOTE = """
+[CORRECTION NOTE: Your previous response did not match the schema. Every item in
+"sections" must be a complete object with its own "heading" and "body".]
+"""
+
+
+class _BadLesson(Exception):
+    """The model answered, but not with a usable lesson."""
+
+
 async def simplify(
     system_prompt: str,
     raw_text: str,
@@ -64,8 +73,8 @@ async def simplify(
     Uses the provider's JSON object response mode (verified supported by
     qwen/qwen3.8-27b on Groq) with an explicit completion-token bound, so
     truncated or fence-wrapped output is far less likely. Pydantic validation
-    remains the final authority; schema failures still flow through the
-    existing retry path in ai_client/retry.
+    remains the final authority. A response that is not a valid lesson is asked
+    for once more; rate limits and timeouts are retried inside complete().
     """
     profiles = learner_context.cognitive_profiles
     profile_label = (
@@ -83,6 +92,46 @@ CONTENT TO SIMPLIFY:
 {raw_text}
 """
 
+    try:
+        lesson = await _ask(system_prompt, user_prompt, raw_text, profile_label)
+    except _BadLesson as first:
+        # The same prompt usually comes out right the second time.
+        logger.warning(f"Stage 2 returned an unusable lesson, asking once more: {first}")
+        try:
+            lesson = await _ask(system_prompt, user_prompt + CORRECTION_NOTE, raw_text, profile_label)
+        except _BadLesson as e:
+            logger.error(f"Stage 2 returned an unusable lesson twice: {e}")
+            raise AIServiceError(ErrorResponse(
+                error_code=ERROR_SCHEMA_INVALID,
+                message=f"Model response did not match LessonJSON schema: {e}",
+                stage="stage2_simplify",
+                retried=True,
+            ))
+
+    # Override profile and stage_flags with server-side values
+    # (never trust what the model puts here)
+    lesson.profile = profile_label
+    lesson.stage_flags.profile_merged = profile_merged
+    lesson.stage_flags.verification_triggered = False
+    lesson.stage_flags.correction_applied = False
+
+    return lesson
+
+
+def _without_stray_headings(data):
+    """
+    The model sometimes puts a loose heading between complete sections. Dropping
+    it loses nothing. Anything longer may be lesson text, so that stays and fails.
+    """
+    sections = data.get("sections") if isinstance(data, dict) else None
+    if isinstance(sections, list) and any(isinstance(s, dict) for s in sections):
+        loose = [s for s in sections if not isinstance(s, dict)]
+        if all(isinstance(s, str) and len(s.split()) <= 5 for s in loose):
+            return {**data, "sections": [s for s in sections if isinstance(s, dict)]}
+    return data
+
+
+async def _ask(system_prompt: str, user_prompt: str, raw_text: str, profile_label: str) -> LessonJSON:
     raw_response = await complete(
         system_prompt=system_prompt + language_rules(raw_text),
         user_prompt=user_prompt,
@@ -103,36 +152,7 @@ CONTENT TO SIMPLIFY:
         # Remove first line (```json or ```) and last line (```)
         cleaned = "\n".join(lines[1:-1]).strip()
 
-    # Parse JSON
     try:
-        data = json.loads(cleaned)
-    except json.JSONDecodeError as e:
-        logger.error(f"Stage 2 JSON parse error: {e}\nRaw response: {raw_response[:300]}")
-        raise AIServiceError(ErrorResponse(
-            error_code=ERROR_SCHEMA_INVALID,
-            message=f"Model returned invalid JSON: {str(e)}",
-            stage="stage2_simplify",
-            retried=False,
-        ))
-
-    # Validate with Pydantic
-    try:
-        lesson = LessonJSON(**data)
-    except ValidationError as e:
-        logger.error(f"Stage 2 Pydantic validation error: {e}")
-        raise AIServiceError(ErrorResponse(
-            error_code=ERROR_SCHEMA_INVALID,
-            message=f"Model response did not match LessonJSON schema: {str(e)}",
-            stage="stage2_simplify",
-            retried=False,
-        ))
-
-    # Override profile and stage_flags with server-side values
-    # (never trust what the model puts here)
-    lesson.profile = profile_label
-    lesson.stage_flags.profile_merged = profile_merged
-    lesson.stage_flags.verification_triggered = False
-    lesson.stage_flags.correction_applied = False
-
-    return lesson
-
+        return LessonJSON(**_without_stray_headings(json.loads(cleaned)))
+    except (ValueError, TypeError) as e:  # not JSON, not an object, or not a lesson
+        raise _BadLesson(str(e)) from e
